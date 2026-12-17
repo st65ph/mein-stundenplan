@@ -1,0 +1,87 @@
+<resources>
+    <string name="app_name">Mein Stundenplan</string>
+    <string name="app_subtitle">Vertretungsplan · Indiware-kompatibel</string>
+    <string name="tagline">Dein Stundenplan. Schöner. Schneller. Intuitiver.</string>
+
+    <!-- Onboarding / Login -->
+    <string name="onboarding_title">Willkommen bei Mein Stundenplan</string>
+    <string name="onboarding_subtitle">Verbinde deine Schule und sieh dir Vertretungspläne, Stundenpläne und Änderungen in einer modernen App an.</string>
+    <string name="school_number">Schulnummer</string>
+    <string name="school_number_hint">z. B. 10979443</string>
+    <string name="username">Benutzername</string>
+    <string name="username_hint">z. B. schueler</string>
+    <string name="password">Passwort</string>
+    <string name="password_hint">Von deiner Schule erhalten</string>
+    <string name="server_suffix">Download-Server (Zusatz)</string>
+    <string name="server_suffix_hint">Meist 1 oder 2 – fragt eure Schule</string>
+    <string name="school_name_optional">Schulname (optional)</string>
+    <string name="school_name_hint">z. B. Gymnasium Musterstadt</string>
+    <string name="add_school">Schule hinzufügen</string>
+    <string name="save">Speichern</string>
+    <string name="cancel">Abbrechen</string>
+    <string name="delete">Löschen</string>
+    <string name="edit">Bearbeiten</string>
+    <string name="test_connection">Verbindung testen</string>
+    <string name="connecting">Verbinde…</string>
+    <string name="connected">Verbunden!</string>
+
+    <!-- Navigation -->
+    <string name="nav_plan">Plan</string>
+    <string name="nav_schools">Schulen</string>
+    <string name="nav_update">Update</string>
+    <string name="nav_settings">Einstellungen</string>
+
+    <!-- Plan -->
+    <string name="classes">Klassen</string>
+    <string name="teachers">Lehrer</string>
+    <string name="rooms">Räume</string>
+    <string name="favorites">Favoriten</string>
+    <string name="search">Suchen…</string>
+    <string name="last_updated">Zuletzt aktualisiert</string>
+    <string name="pull_to_refresh">Zum Aktualisieren ziehen</string>
+    <string name="no_plan">Kein Plan für diesen Tag verfügbar</string>
+    <string name="free_day">Unterrichtsfrei</string>
+    <string name="changed">Geändert</string>
+    <string name="cancelled">Entfällt</string>
+    <string name="substituted">Vertretung</string>
+
+    <!-- Schulen -->
+    <string name="my_schools">Meine Schulen</string>
+    <string name="no_schools">Noch keine Schule hinzugefügt</string>
+    <string name="active_school">Aktive Schule</string>
+    <string name="switch_school">Wechseln</string>
+
+    <!-- Update-Seite -->
+    <string name="update_title">Update & Download</string>
+    <string name="update_subtitle">Immer die neueste Version – Beta und Stable im Überblick</string>
+    <string name="current_version">Aktuelle Version</string>
+    <string name="latest_stable">Neueste stabile Version</string>
+    <string name="latest_beta">Neueste Beta</string>
+    <string name="download_apk">APK herunterladen</string>
+    <string name="changelog">Änderungen</string>
+    <string name="check_updates">Nach Updates suchen</string>
+    <string name="up_to_date">Du bist auf dem neuesten Stand!</string>
+    <string name="update_available">Update verfügbar!</string>
+    <string name="install_instructions">So installierst du die APK:\n1. APK herunterladen\n2. APK öffnen und „Installieren“ tippen\n3. Bei Bedarf „Unbekannte Quellen“ erlauben\n4. Fertig!</string>
+
+    <!-- Einstellungen -->
+    <string name="settings_title">Einstellungen</string>
+    <string name="theme">Design</string>
+    <string name="theme_system">System</string>
+    <string name="theme_light">Hell</string>
+    <string name="theme_dark">Dunkel</string>
+    <string name="school_days">Schultage pro Woche</string>
+    <string name="auto_refresh">Automatische Aktualisierung</string>
+    <string name="notifications">Benachrichtigungen</string>
+    <string name="show_only_my_courses">Nur meine Kurse anzeigen</string>
+
+    <!-- Fehler -->
+    <string name="error_network">Netzwerkfehler – bitte Internet prüfen</string>
+    <string name="error_auth">Zugangsdaten falsch – bitte Schulnummer, Benutzer und Passwort prüfen</string>
+    <string name="error_not_found">Plan nicht gefunden – Schule unterstützt diese Daten nicht</string>
+    <string name="error_unknown">Unbekannter Fehler</string>
+
+    <!-- Disclaimer -->
+    <string name="disclaimer_title">Hinweis zu Indiware</string>
+    <string name="disclaimer_text">Mein Stundenplan ist eine unabhängige Open-Source-App und steht in keiner Verbindung zu Indiware, VpMobil24 oder stundenplan24.de. Alle Marken gehören ihren jeweiligen Eigentümern. Die App nutzt die öffentlich verfügbaren XML-Endpunkte von stundenplan24.de mit deinen eigenen Zugangsdaten.</string>
+</resources>
