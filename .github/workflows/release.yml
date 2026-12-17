@@ -50,5 +50,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           NOTES: ${{ inputs.notes }}
         run: |
-          cp app/build/outputs/apk/release/*.apk mein-stundenplan.apk
-          gh release create "$APP_VERSION" mein-stundenplan.apk --target "$GITHUB_SHA" --title "$APP_VERSION" --notes "$NOTES"
+          apk="mein-stundenplan-${APP_VERSION}.apk"
+          cp app/build/outputs/apk/release/*.apk "$apk"
+          gh release create "$APP_VERSION" "$apk" --target "$GITHUB_SHA" --title "$APP_VERSION" --notes "$NOTES"

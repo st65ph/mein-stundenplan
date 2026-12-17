@@ -46,5 +46,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/release/*.apk mein-stundenplan-beta.apk
-          gh release create "$APP_VERSION" mein-stundenplan-beta.apk --target "$GITHUB_SHA" --prerelease --title "$APP_VERSION" --notes "Automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
+          apk="mein-stundenplan-${APP_VERSION}.apk"
+          cp app/build/outputs/apk/release/*.apk "$apk"
+          gh release create "$APP_VERSION" "$apk" --target "$GITHUB_SHA" --prerelease --title "$APP_VERSION" --notes "Automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
