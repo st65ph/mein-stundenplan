@@ -13,7 +13,7 @@
   <header><span class="eyebrow">ANDROID · UNABHÄNGIGES OPEN-SOURCE-PROJEKT</span><h1>Dein Stundenplan.<br>Einfach dabei.</h1><p>Lade Mein Stundenplan direkt auf dein Android-Gerät. Wähle zwischen der stabilen Version und der neuesten Beta.</p></header>
   <div class="cards">
     <section class="card"><span class="badge">STABIL</span><h2>Offizielle Version</h2><p>Manuell veröffentlichte Versionen für größere Updates.</p><p class="meta" id="stable-info">Versionsinformationen werden geladen …</p><a class="button" id="stable-download" href="https://github.com/st65ph/mein-stundenplan/releases/latest">Zu den Downloads</a><a class="more" href="https://github.com/st65ph/mein-stundenplan/releases">Alle Releases ansehen →</a></section>
-    <section class="card"><span class="badge">BETA</span><h2>Neueste Beta</h2><p>Automatischer Build von main. Neue Funktionen, möglicherweise noch mit Fehlern.</p><p class="meta" id="beta-info">Versionsinformationen werden geladen …</p><a class="button secondary" id="beta-download" href="https://github.com/st65ph/mein-stundenplan/releases/tag/beta">Zur Beta</a><a class="more" href="https://github.com/st65ph/mein-stundenplan/releases/tag/beta">Details zur Beta →</a></section>
+    <section class="card"><span class="badge">BETA</span><h2>Neueste Beta</h2><p>Automatischer Build von main. Neue Funktionen, möglicherweise noch mit Fehlern.</p><p class="meta" id="beta-info">Versionsinformationen werden geladen …</p><a class="button secondary" id="beta-download" href="https://github.com/st65ph/mein-stundenplan/releases">Zur Beta</a><a class="more" href="https://github.com/st65ph/mein-stundenplan/releases">Release-Historie ansehen →</a></section>
   </div>
   <section class="steps"><h2>So installierst du die App</h2><ol><li>APK auf dein Android-Gerät herunterladen und öffnen.</li><li>Falls Android danach fragt, die Installation aus dieser Quelle erlauben.</li><li>Installation bestätigen und App öffnen.</li></ol><p>Für Updates muss die APK mit demselben Schlüssel signiert sein wie deine installierte Version. Ohne dauerhaften Signaturschlüssel kann eine Neuinstallation nötig sein.</p></section>
   <footer>Mein Stundenplan ist nicht mit Indiware oder VpMobil24 verbunden. <a href="https://github.com/st65ph/mein-stundenplan">Quellcode auf GitHub</a></footer>
@@ -25,7 +25,11 @@
     try {
       const response = await fetch(repo + path, {headers: {'Accept':'application/vnd.github+json'}});
       if (!response.ok) throw new Error('Release nicht öffentlich verfügbar');
-      const release = await response.json();
+      const result = await response.json();
+      const release = prefix === 'beta'
+        ? result.filter(item => item.prerelease && !item.draft).sort((a, b) => new Date(b.published_at) - new Date(a.published_at))[0]
+        : result;
+      if (!release) throw new Error('Kein Release verfügbar');
       const apk = release.assets.find(asset => asset.name.endsWith('.apk') && /^https:\/\/github\.com\//.test(asset.browser_download_url));
       const date = release.published_at ? new Date(release.published_at).toLocaleDateString('de-DE') : '';
       info.textContent = (release.name || release.tag_name) + (date ? ' · veröffentlicht am ' + date : '') + (apk ? '' : ' · Noch keine APK verfügbar.');
@@ -39,6 +43,6 @@
     }
   }
   showRelease('/releases/latest', 'stable');
-  showRelease('/releases/tags/beta', 'beta');
+  showRelease('/releases?per_page=100', 'beta');
 </script>
 </body></html>

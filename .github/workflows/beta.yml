@@ -47,6 +47,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/release/*.apk mein-stundenplan-beta.apk
-          gh release view beta >/dev/null 2>&1 || gh release create beta --prerelease --title "Aktuelle Beta" --notes "Automatischer Build von main. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
-          gh release upload beta mein-stundenplan-beta.apk --clobber
-          gh release edit beta --title "$APP_VERSION" --notes "Version $APP_VERSION · automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
+          gh release create "$APP_VERSION" mein-stundenplan-beta.apk --target "$GITHUB_SHA" --prerelease --title "$APP_VERSION" --notes "Automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
