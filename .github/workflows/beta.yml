@@ -5,8 +5,9 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  actions: read
 concurrency:
-  group: beta-release
+  group: apk-release
   cancel-in-progress: false
 jobs:
   build:
@@ -18,6 +19,11 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
+      - name: Versionsnummer bestimmen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_CHANNEL: beta
+        run: bash .github/scripts/version.sh
       - name: Signaturschlüssel vorbereiten (optional für Beta)
         env:
           KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -31,8 +37,7 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          VERSION_NAME: beta-${{ github.run_id }}
-        run: VERSION_CODE=$(( ($(date +%s) - 1577836800) / 60 )) ./gradlew assembleRelease
+        run: VERSION_CODE=$(( $(date +%s) - 1577836800 )) ./gradlew assembleRelease
       - uses: actions/upload-artifact@v4
         with:
           name: beta-apk
@@ -44,4 +49,4 @@ jobs:
           cp app/build/outputs/apk/release/*.apk mein-stundenplan-beta.apk
           gh release view beta >/dev/null 2>&1 || gh release create beta --prerelease --title "Aktuelle Beta" --notes "Automatischer Build von main. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
           gh release upload beta mein-stundenplan-beta.apk --clobber
-          gh release edit beta --notes "Automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
+          gh release edit beta --title "$APP_VERSION" --notes "Version $APP_VERSION · automatischer Build von Commit $GITHUB_SHA. Ohne konfigurierten Signaturschlüssel sind Updates möglicherweise nicht installierbar."
