@@ -73,7 +73,17 @@ class MainActivity : ComponentActivity() {
                 if (add) AlertDialog(onDismissRequest = { add = false }, title = { Text("Schule hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(schoolName, { schoolName = it }, label = { Text("Schulname (optional)") }, singleLine = true)
                     OutlinedTextField(number, { number = it }, label = { Text("Schulnummer") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                    OutlinedTextField(username, { username = it }, label = { Text("Benutzername") }, singleLine = true)
+                    var usernameMenuExpanded by remember { mutableStateOf(false) }
+                    Box {
+                        OutlinedButton(onClick = { usernameMenuExpanded = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text("Benutzername: $username ▾")
+                        }
+                        DropdownMenu(expanded = usernameMenuExpanded, onDismissRequest = { usernameMenuExpanded = false }) {
+                            listOf("schueler", "lehrer").forEach { option ->
+                                DropdownMenuItem(text = { Text(option) }, onClick = { username = option; usernameMenuExpanded = false })
+                            }
+                        }
+                    }
                     OutlinedTextField(password, { password = it }, label = { Text("Passwort") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                 } }, confirmButton = { TextButton(enabled = number.matches(Regex("[0-9]{1,12}")) && username.isNotBlank() && password.isNotBlank(), onClick = { scope.launch { val id = dao.insert(School(name = schoolName, schoolNumber = number, username = username, isActive = schools.isEmpty())); secret.edit().putString(id.toString(), password).apply(); password = ""; number = ""; schoolName = ""; add = false } }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = { add = false; password = "" }) { Text("Abbrechen") } })
             }
