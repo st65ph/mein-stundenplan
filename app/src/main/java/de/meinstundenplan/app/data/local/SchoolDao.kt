@@ -6,6 +6,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Update
+import androidx.room.Transaction
 import de.meinstundenplan.app.data.model.School
 import kotlinx.coroutines.flow.Flow
 
@@ -37,6 +38,12 @@ interface SchoolDao {
 
     @Query("UPDATE schools SET isActive = 1 WHERE id = :id")
     suspend fun setActive(id: Long)
+
+    @Transaction
+    suspend fun activate(id: Long) {
+        clearActive()
+        setActive(id)
+    }
 
     @Query("DELETE FROM schools WHERE id = :id")
     suspend fun deleteById(id: Long)
