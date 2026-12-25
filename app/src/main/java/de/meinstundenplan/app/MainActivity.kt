@@ -4,21 +4,26 @@ import android.os.Bundle
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import de.meinstundenplan.app.data.local.AppDatabase
 import de.meinstundenplan.app.data.model.*
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.CancellationException
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -30,7 +35,7 @@ class MainActivity : ComponentActivity() {
             val colors = if (android.os.Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(this) else lightColorScheme()
             MaterialTheme(colorScheme = colors) {
                 val schools by dao.observeAll().collectAsState(initial = emptyList())
-                var page by remember { mutableStateOf(0) }
+                var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates
                 var add by remember { mutableStateOf(false) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
@@ -41,16 +46,42 @@ class MainActivity : ComponentActivity() {
                     plan = null; selection = ""; message = ""
                     if (active != null) {
                         loading = true
-                        runCatching { PlanClient().load(active, secret.getString(active.id.toString(), "") ?: "", type, date) }.onSuccess { plan = it; selection = it.classes.keys.firstOrNull() ?: "" }.onFailure { message = it.message ?: "Abruf fehlgeschlagen" }
-                        loading = false
+                        runCatching { PlanClient().load(active, secret.getString(active.id.toString(), "") ?: "", type, date) }.onSuccess { plan = it; selection = it.classes.keys.firstOrNull() ?: "" }.onFailure { if (it is CancellationException) throw it; message = it.message ?: "Abruf fehlgeschlagen" }
                     }
+                    loading = false
                 }
-                Scaffold(bottomBar = { NavigationBar { listOf("Plan", "Schulen", "Update").forEachIndexed { index, label -> NavigationBarItem(selected = page == index, onClick = { page = index }, icon = { Text(listOf("▦", "⌂", "↓")[index]) }, label = { Text(label) }) } } }) { padding ->
+                BackHandler(enabled = page != 0) { page = if (page == 2) 1 else 0 }
+                Scaffold(
+                    topBar = {
+                        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                            if (page != 0) IconButton(onClick = { page = if (page == 2) 1 else 0 }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
+                            } else IconButton(onClick = { page = 1 }) {
+                                Icon(Icons.Default.Settings, contentDescription = "Einstellungen")
+                            }
+                        }
+                    },
+                    bottomBar = {
+                        if (schools.isNotEmpty()) {
+                            val selectedIndex = schools.indexOfFirst { it.id == active?.id }.coerceAtLeast(0)
+                            ScrollableTabRow(selectedTabIndex = selectedIndex, modifier = Modifier.navigationBarsPadding(), edgePadding = 8.dp) {
+                                schools.forEach { school ->
+                                    Tab(selected = active?.id == school.id, onClick = {
+                                        page = 0
+                                        if (active?.id != school.id) scope.launch { dao.activate(school.id) }
+                                    }, text = { Text(school.displayName, maxLines = 1) }, icon = { Icon(Icons.Default.School, contentDescription = null) })
+                                }
+                            }
+                        }
+                    }
+                ) { padding ->
                     Column(Modifier.padding(padding).fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                         when(page) {
                             0 -> {
                                 Text("Dein Stundenplan", style = MaterialTheme.typography.headlineMedium)
                                 Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
+                                if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { type = t }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedButton(onClick = { date = date.minusDays(1) }) { Text("‹") }; Text(date.toString(), modifier = Modifier.padding(top = 12.dp)); OutlinedButton(onClick = { date = date.plusDays(1) }) { Text("›") } }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -62,11 +93,23 @@ class MainActivity : ComponentActivity() {
                                 }
                             }
                             1 -> {
-                                Text("Meine Schulen", style = MaterialTheme.typography.headlineMedium)
-                                schools.forEach { school -> Card { Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) { Column { Text(school.displayName); Text(school.schoolNumber) }; TextButton(onClick = { scope.launch { dao.clearActive(); dao.setActive(school.id) } }) { Text(if (school.id == active?.id) "Aktiv" else "Wählen") }; TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply() } }) { Text("Löschen") } } } }
-                                Button(onClick = { add = true }) { Text("Schule hinzufügen") }
+                                Text("Meine Schulen", style = MaterialTheme.typography.headlineSmall)
+                                Text("Deine Schulen erscheinen unten in der Navigation.")
+                                LazyColumn(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    items(schools, key = { it.id }) { school ->
+                                        Card {
+                                            Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                                Column(Modifier.weight(1f)) { Text(school.displayName, maxLines = 2); Text(school.schoolNumber) }
+                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply() } }) { Text("Löschen") }
+                                            }
+                                        }
+                                    }
+                                    item { Button(onClick = { add = true }) { Text("Schule hinzufügen") } }
+                                    item { HorizontalDivider(); TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
+                                }
                             }
-                            2 -> { Text("Update & Download", style = MaterialTheme.typography.headlineMedium); Text("Installiert: ${BuildConfig.VERSION_NAME}"); Text("Beta und stabile Versionen findest du auf der Downloadseite. Lade APKs nur aus vertrauenswürdigen Quellen herunter."); Button(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/st65ph/mein-stundenplan/releases"))) }) { Text("Downloads öffnen") } }
+                            2 -> { Text("Installiert: ${BuildConfig.VERSION_NAME}"); Text("Beta und stabile Versionen findest du auf der Downloadseite. Lade APKs nur aus vertrauenswürdigen Quellen herunter."); Button(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/st65ph/mein-stundenplan/releases"))) }) { Text("Downloads öffnen") } }
+
                         }
                     }
                 }
