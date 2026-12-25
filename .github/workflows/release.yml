@@ -36,8 +36,12 @@ jobs:
           SIGNING_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           SIGNING_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          test -n "$KEYSTORE" && test -n "$SIGNING_STORE_PASSWORD" && test -n "$SIGNING_KEY_ALIAS" && test -n "$SIGNING_KEY_PASSWORD"
-          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
+          : "${KEYSTORE:?ANDROID_KEYSTORE_BASE64 ist nicht eingerichtet}"
+          : "${SIGNING_STORE_PASSWORD:?ANDROID_STORE_PASSWORD ist nicht eingerichtet}"
+          : "${SIGNING_KEY_ALIAS:?ANDROID_KEY_ALIAS ist nicht eingerichtet}"
+          : "${SIGNING_KEY_PASSWORD:?ANDROID_KEY_PASSWORD ist nicht eingerichtet}"
+          umask 077
+          printf '%s' "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.jks"
           echo "SIGNING_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: APK bauen
         env:

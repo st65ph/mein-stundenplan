@@ -40,8 +40,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Für Open-Source ohne Play Store: Debug-Keystore wird in CI verwendet,
-            // später kannst du hier einen eigenen Keystore via Secrets einbinden.
+            // CI-Workflows verlangen einen dauerhaften Schlüssel. Lokal ist ein
+            // Debug-Schlüssel als Fallback für Entwicklung möglich.
             signingConfig = signingConfigs.findByName("distribution") ?: signingConfigs.getByName("debug")
         }
         debug {
