@@ -7,6 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
@@ -37,12 +39,13 @@ class MainActivity : ComponentActivity() {
                 val schools by dao.observeAll().collectAsState(initial = emptyList())
                 var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates
                 var add by remember { mutableStateOf(false) }
+                var serverSuffix by remember { mutableIntStateOf(0) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
                 var plan by remember { mutableStateOf<TimetableDay?>(null) }; var selection by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
-                LaunchedEffect(active?.id, date, type) {
+                LaunchedEffect(active?.id, active?.serverSuffix, date, type) {
                     plan = null; selection = ""; message = ""
                     if (active != null) {
                         loading = true
@@ -99,7 +102,13 @@ class MainActivity : ComponentActivity() {
                                     items(schools, key = { it.id }) { school ->
                                         Card {
                                             Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                                Column(Modifier.weight(1f)) { Text(school.displayName, maxLines = 2); Text(school.schoolNumber) }
+                                                Column(Modifier.weight(1f)) {
+                                                    Text(school.displayName, maxLines = 2)
+                                                    Text(school.schoolNumber)
+                                                    ServerSelector(school.serverSuffix) { selected ->
+                                                        scope.launch { dao.setServer(school.id, selected) }
+                                                    }
+                                                }
                                                 TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply() } }) { Text("Löschen") }
                                             }
                                         }
@@ -113,7 +122,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 }
-                if (add) AlertDialog(onDismissRequest = { add = false }, title = { Text("Schule hinzufügen") }, text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (add) AlertDialog(onDismissRequest = { add = false }, title = { Text("Schule hinzufügen") }, text = { Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(schoolName, { schoolName = it }, label = { Text("Schulname (optional)") }, singleLine = true)
                     OutlinedTextField(number, { number = it }, label = { Text("Schulnummer") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
                     var usernameMenuExpanded by remember { mutableStateOf(false) }
@@ -128,7 +137,26 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     OutlinedTextField(password, { password = it }, label = { Text("Passwort") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
-                } }, confirmButton = { TextButton(enabled = number.matches(Regex("[0-9]{1,12}")) && username.isNotBlank() && password.isNotBlank(), onClick = { scope.launch { val id = dao.insert(School(name = schoolName, schoolNumber = number, username = username, isActive = schools.isEmpty())); secret.edit().putString(id.toString(), password).apply(); password = ""; number = ""; schoolName = ""; add = false } }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = { add = false; password = "" }) { Text("Abbrechen") } })
+                    ServerSelector(serverSuffix) { serverSuffix = it }
+                } }, confirmButton = { TextButton(enabled = number.matches(Regex("[0-9]{1,12}")) && username.isNotBlank() && password.isNotBlank(), onClick = { scope.launch { val id = dao.insert(School(name = schoolName, schoolNumber = number, username = username, serverSuffix = serverSuffix, isActive = schools.isEmpty())); secret.edit().putString(id.toString(), password).apply(); password = ""; number = ""; schoolName = ""; serverSuffix = 0; add = false } }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = { add = false; password = "" }) { Text("Abbrechen") } })
+            }
+        }
+    }
+}
+
+@Composable
+private fun ServerSelector(selected: Int, onSelect: (Int) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { expanded = true }) {
+            Text(if (selected == 0) "Server: Standard ▾" else "Server: Zusatz $selected ▾")
+        }
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+            (0..10).forEach { number ->
+                DropdownMenuItem(
+                    text = { Text(if (number == 0) "Standard" else "Zusatz $number") },
+                    onClick = { expanded = false; onSelect(number) }
+                )
             }
         }
     }

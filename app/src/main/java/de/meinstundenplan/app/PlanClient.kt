@@ -17,13 +17,16 @@ class PlanClient {
     private val client = OkHttpClient.Builder().followRedirects(false).build()
     suspend fun load(school: School, password: String, type: PlanType, date: LocalDate): TimetableDay = withContext(Dispatchers.IO) {
         require(school.schoolNumber.matches(Regex("[0-9]{1,12}"))) { "Ungültige Schulnummer" }
+        require(school.serverSuffix in 0..10) { "Unbekannter Download-Server" }
+        val baseUrl = if (school.serverSuffix == 0) "https://stundenplan24.de"
+                      else "https://z${school.serverSuffix}.stundenplan24.de/schulen"
         val (folder, prefix) = when(type) {
             PlanType.KLASSEN -> "mobil" to "Kl"
             PlanType.LEHRER -> "moble" to "Le"
             PlanType.RAEUME -> "mobra" to "Ra"
         }
         val filename = "Plan$prefix${date.format(DateTimeFormatter.BASIC_ISO_DATE)}.xml"
-        val request = Request.Builder().url("https://stundenplan24.de/${school.schoolNumber}/$folder/mobdaten/$filename")
+        val request = Request.Builder().url("$baseUrl/${school.schoolNumber}/$folder/mobdaten/$filename")
             .header("Authorization", Credentials.basic(school.username, password, Charsets.UTF_8)).build()
         client.newCall(request).execute().use { response ->
             if (!response.isSuccessful) error("Server antwortet mit HTTP ${response.code}. Plan oder Berechtigung möglicherweise nicht vorhanden.")
