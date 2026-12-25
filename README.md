@@ -10,9 +10,9 @@ Unabhängige Android-App für Indiware-kompatible VpMobil-Pläne. **Früher Entw
 
 ## Stand
 
-Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über stundenplan24.de, Tagesnavigation und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
+Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über stundenplan24.de und auswählbare Zusatzserver, Tagesnavigation und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
 
-**Noch nicht umgesetzt:** separater Indiware-Direktserver/Download-Server-Zusatz, Fallback zwischen Servern, Favoriten, Wochenübersicht, Kursfilter, Offline-Caching, echte Push-Nachrichten bzw. Hintergrundbenachrichtigungen und automatische Updateprüfung. Die Update-Seite führt derzeit zu GitHub Releases. Bitte nicht als funktionsgleichen Ersatz für VpMobil24 betrachten.
+**Noch nicht umgesetzt:** separater Indiware-Direktserver, automatischer Fallback zwischen Servern, Favoriten, Wochenübersicht, Kursfilter, Offline-Caching, echte Push-Nachrichten bzw. Hintergrundbenachrichtigungen und automatische Updateprüfung. Die Update-Seite führt derzeit zu GitHub Releases. Bitte nicht als funktionsgleichen Ersatz für VpMobil24 betrachten.
 
 ## Bauen
 
@@ -25,3 +25,5 @@ Der Workflow „Beta APK“ baut bei jedem Push auf `main` und erstellt für jed
 Für installierbare Updates müssen alle Builds **denselben dauerhaften privaten Signaturschlüssel** verwenden und eine höhere Versionsnummer haben. Repository-Secrets `ANDROID_KEYSTORE_BASE64` (Base64 des Keystores), `ANDROID_STORE_PASSWORD`, `ANDROID_KEY_ALIAS` und `ANDROID_KEY_PASSWORD` einrichten. Den Schlüssel sicher außerhalb des Repos sichern; bei Verlust sind reguläre Updates nicht mehr möglich. Offizielle Releases verlangen diese Secrets. Ohne sie verwendet Beta einen kurzlebigen CI-Debug-Schlüssel: solche Betas sind nicht verlässlich übereinander oder über offizielle Versionen installierbar. Die sichtbare Beta-Version hat das Format `JJJJ.MM.TT-Beta.N` (z. B. `2026.12.17-Beta.1`); `N` zählt die Beta-Läufe des jeweiligen Tages einschließlich fehlgeschlagener Läufe. Offizielle Versionen heißen `JJJJ.MM.TT`, z. B. `2026.12.17`. Maßgeblich ist jeweils das UTC-Datum des Workflow-Starts. Da offizielle Tags eindeutig sein müssen, kann pro UTC-Tag nur eine offizielle Version veröffentlicht werden. Der Android-interne `VERSION_CODE` verwendet Sekunden seit 2020; bei bestehenden Installationen mit größerem Versionscode muss die Versionsstrategie angepasst werden.
 
 APK aus GitHub Releases herunterladen, öffnen und gegebenenfalls Androids Installation aus dieser Quelle erlauben. Es gibt keine Play-Store-Verteilung.
+
+Die Zusatzserver-Adressen entsprechen der öffentlichen [VpMobile24-Home-Assistant-Integration](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/blob/main/custom_components/vpmobile24/const.py). Der Abruf über Zusatzserver ist noch nicht mit echten Schulzugängen getestet. Bestehende Schulen bleiben bei der Aktualisierung auf dem bisherigen Standardserver; der gewünschte Zusatzserver lässt sich in den Einstellungen pro Schule auswählen.

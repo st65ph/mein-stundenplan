@@ -45,6 +45,9 @@ interface SchoolDao {
         setActive(id)
     }
 
+    @Query("UPDATE schools SET serverSuffix = :server WHERE id = :id")
+    suspend fun setServer(id: Long, server: Int)
+
     @Query("DELETE FROM schools WHERE id = :id")
     suspend fun deleteById(id: Long)
 }
