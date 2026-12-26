@@ -12,7 +12,7 @@ jobs:
     steps:
       - name: Öffentliche Server-Zertifikate überprüfen
         run: |
-          for host in www.stundenplan24.de z1.stundenplan24.de z2.stundenplan24.de z3.stundenplan24.de; do
+          for host in stundenplan24.de www.stundenplan24.de z1.stundenplan24.de z2.stundenplan24.de z3.stundenplan24.de; do
             if timeout 20 openssl s_client -connect "$host:443" -servername "$host" -verify_hostname "$host" -verify_return_error </dev/null >"$RUNNER_TEMP/tls-result" 2>&1; then
               echo "::notice::$host: Zertifikatsprüfung mit dem CA-Speicher des Runners erfolgreich."
             else
