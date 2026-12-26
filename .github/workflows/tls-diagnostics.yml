@@ -19,3 +19,12 @@ jobs:
               echo "::warning::$host: Zertifikatsprüfung mit dem CA-Speicher des Runners fehlgeschlagen oder Zeitüberschreitung."
             fi
           done
+      - name: Zertifikatskette von Zusatz 3 untersuchen
+        run: |
+          timeout 20 openssl s_client -connect z3.stundenplan24.de:443 -servername z3.stundenplan24.de -showcerts </dev/null > "$RUNNER_TEMP/z3-chain" 2>&1 || true
+          awk '/-----BEGIN CERTIFICATE-----/{n++} n {print > (ENVIRON["RUNNER_TEMP"] "/z3-cert-" n ".pem")} /-----END CERTIFICATE-----/{close(ENVIRON["RUNNER_TEMP"] "/z3-cert-" n ".pem")}' "$RUNNER_TEMP/z3-chain"
+          for cert in "$RUNNER_TEMP"/z3-cert-*.pem; do
+            [ -f "$cert" ] || continue
+            info=$(openssl x509 -in "$cert" -noout -subject -issuer -dates | tr '\n' ' ')
+            echo "::notice::$info"
+          done
