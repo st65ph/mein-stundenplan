@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,10 +28,17 @@ import de.meinstundenplan.app.data.model.*
 import de.meinstundenplan.app.ui.theme.AppAppearanceTheme
 import de.meinstundenplan.app.ui.theme.AppearanceSettings
 import de.meinstundenplan.app.ui.theme.AppearanceStore
+import de.meinstundenplan.app.ui.plan.WeekDayResult
+import de.meinstundenplan.app.ui.plan.WeekGrid
+import de.meinstundenplan.app.ui.plan.schoolWeek
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import javax.net.ssl.SSLHandshakeException
 import java.time.LocalDate
+import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -47,14 +55,45 @@ class MainActivity : ComponentActivity() {
                 var serverSuffix by remember { mutableIntStateOf(0) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
+                var weekView by remember { mutableStateOf(false) }
+                var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 var plan by remember { mutableStateOf<TimetableDay?>(null) }; var selection by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
-                LaunchedEffect(active?.id, active?.serverSuffix, date, type) {
-                    plan = null; selection = ""; message = ""
+                LaunchedEffect(active?.id, type) { selection = "" }
+                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView) {
+                    plan = null; weekDays = emptyList(); message = ""
                     if (active != null) {
                         loading = true
-                        runCatching { PlanClient().load(active, secret.getString(active.id.toString(), "") ?: "", type, date) }.onSuccess { plan = it; selection = it.classes.keys.firstOrNull() ?: "" }.onFailure { if (it is CancellationException) throw it; message = if (it is SSLHandshakeException) "Die sichere Verbindung zum ausgewählten Download-Server konnte nicht überprüft werden. Bitte prüfe in den Einstellungen den Server und die automatische Uhrzeit. Deine Zugangsdaten wurden nicht übertragen." else it.message ?: "Abruf fehlgeschlagen" }
+                        val client = PlanClient()
+                        val passwordForSchool = secret.getString(active.id.toString(), "") ?: ""
+                        if (weekView) {
+                            weekDays = coroutineScope {
+                                schoolWeek(date).map { day ->
+                                    async {
+                                        try {
+                                            WeekDayResult(day, plan = client.load(active, passwordForSchool, type, day))
+                                        } catch (e: CancellationException) {
+                                            throw e
+                                        } catch (e: Exception) {
+                                            WeekDayResult(day, error = planError(e))
+                                        }
+                                    }
+                                }.awaitAll()
+                            }
+                            val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
+                            if (selection !in names && names.isNotEmpty()) selection = names.first()
+                        } else {
+                            try {
+                                val loaded = client.load(active, passwordForSchool, type, date)
+                                plan = loaded
+                                if (selection !in loaded.classes && loaded.classes.isNotEmpty()) selection = loaded.classes.keys.sorted().first()
+                            } catch (e: CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                message = planError(e)
+                            }
+                        }
                     }
                     loading = false
                 }
@@ -91,14 +130,46 @@ class MainActivity : ComponentActivity() {
                                 Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { type = t }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
-                                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) { OutlinedButton(onClick = { date = date.minusDays(1) }) { Text("‹") }; Text(date.toString(), modifier = Modifier.padding(top = 12.dp)); OutlinedButton(onClick = { date = date.plusDays(1) }) { Text("›") } }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
+                                    FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                }
+                                val dates = schoolWeek(date)
+                                val label = if (weekView) "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}" else date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    OutlinedButton(onClick = { date = if (weekView) date.minusWeeks(1) else date.minusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("‹") }
+                                    Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)
+                                    OutlinedButton(onClick = { date = if (weekView) date.plusWeeks(1) else date.plusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("›") }
+                                }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                                if (plan != null) {
+                                val names = if (weekView) weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted() else plan?.classes?.keys?.sorted().orEmpty()
+                                if (names.isNotEmpty()) {
                                     var expanded by remember { mutableStateOf(false) }
-                                    Box { OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Keine Einträge" }) }; DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) { plan!!.classes.keys.sorted().forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selection = key; expanded = false }) } } }
-                                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) { items(plan!!.classes[selection]?.lessons ?: emptyList()) { lesson -> Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) { Column(Modifier.fillMaxWidth().padding(16.dp)) { Text("${lesson.period}. Stunde   ${lesson.subject.orEmpty()}", style = MaterialTheme.typography.titleMedium); Text(listOfNotNull(lesson.timeRange.takeIf { it.isNotEmpty() }, lesson.teacher, lesson.room).joinToString(" · ")); lesson.info?.takeIf { it.isNotBlank() }?.let { Text(it) } } } } }
+                                    Box {
+                                        OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
+                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                            names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selection = key; expanded = false }) }
+                                        }
+                                    }
                                 }
+                                if (weekView && weekDays.isNotEmpty()) {
+                                    Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
+                                    WeekGrid(weekDays, selection, Modifier.weight(1f))
+                                } else if (!weekView && plan != null) {
+                                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(plan!!.classes[selection]?.lessons ?: emptyList()) { lesson ->
+                                            Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+                                                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                                                    Text("${lesson.period}. Stunde   ${lesson.subject.orEmpty()}", style = MaterialTheme.typography.titleMedium)
+                                                    Text(listOfNotNull(lesson.timeRange.takeIf { it.isNotEmpty() }, lesson.teacher, lesson.room).joinToString(" · "))
+                                                    lesson.info?.takeIf { it.isNotBlank() }?.let { Text(it) }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+
                             }
                             1 -> {
                                 Text("Meine Schulen", style = MaterialTheme.typography.headlineSmall)
@@ -170,4 +241,10 @@ private fun ServerSelector(selected: Int, onSelect: (Int) -> Unit) {
             }
         }
     }
+}
+
+private fun planError(error: Exception): String = when (error) {
+    is PlanNotFoundException -> "Kein Plan gefunden (404)."
+    is SSLHandshakeException -> "Die sichere Verbindung zum Download-Server konnte nicht überprüft werden. Bitte Server und Uhrzeit prüfen."
+    else -> error.message ?: "Abruf fehlgeschlagen"
 }

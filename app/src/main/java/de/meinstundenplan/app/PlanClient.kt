@@ -13,6 +13,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
+class PlanNotFoundException : Exception("Für diesen Tag wurde kein Plan gefunden.")
+
 class PlanClient {
     private val client = OkHttpClient.Builder().followRedirects(false).build()
     suspend fun load(school: School, password: String, type: PlanType, date: LocalDate): TimetableDay = withContext(Dispatchers.IO) {
@@ -29,7 +31,11 @@ class PlanClient {
         val request = Request.Builder().url("$baseUrl/${school.schoolNumber}/$folder/mobdaten/$filename")
             .header("Authorization", Credentials.basic(school.username, password, Charsets.UTF_8)).build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) error("Server antwortet mit HTTP ${response.code}. Plan oder Berechtigung möglicherweise nicht vorhanden.")
+            when (response.code) {
+                404 -> throw PlanNotFoundException()
+                401, 403 -> error("Zugang verweigert. Bitte Zugangsdaten und Berechtigung prüfen.")
+            }
+            if (!response.isSuccessful) error("Server antwortet mit HTTP ${response.code}.")
             val body = response.body ?: error("Leere Serverantwort")
             parse(body.string(), date, type)
         }
