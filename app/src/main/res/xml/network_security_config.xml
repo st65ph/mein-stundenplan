@@ -4,17 +4,17 @@
          Trust it only for the explicitly supported Stundenplan24 hosts.
          The normal system trust store and hostname checks remain active. -->
     <domain-config cleartextTrafficPermitted="false">
-        <domain>www.stundenplan24.de</domain>
-        <domain>z1.stundenplan24.de</domain>
-        <domain>z2.stundenplan24.de</domain>
-        <domain>z3.stundenplan24.de</domain>
-        <domain>z4.stundenplan24.de</domain>
-        <domain>z5.stundenplan24.de</domain>
-        <domain>z6.stundenplan24.de</domain>
-        <domain>z7.stundenplan24.de</domain>
-        <domain>z8.stundenplan24.de</domain>
-        <domain>z9.stundenplan24.de</domain>
-        <domain>z10.stundenplan24.de</domain>
+        <domain includeSubdomains="false">www.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z1.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z2.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z3.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z4.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z5.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z6.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z7.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z8.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z9.stundenplan24.de</domain>
+        <domain includeSubdomains="false">z10.stundenplan24.de</domain>
         <trust-anchors>
             <certificates src="system" />
             <certificates src="@raw/sectigo_public_server_authentication_root_r46" />
