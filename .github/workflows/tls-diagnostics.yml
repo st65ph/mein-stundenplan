@@ -2,6 +2,8 @@ name: Download-Server TLS prüfen
 on:
   pull_request:
     paths:
+      - 'app/src/main/res/raw/sectigo_public_server_authentication_root_r46.pem'
+      - 'app/src/main/res/xml/network_security_config.xml'
       - '.github/workflows/tls-diagnostics.yml'
       - 'app/src/main/java/de/meinstundenplan/app/PlanClient.kt'
 permissions:
@@ -10,6 +12,7 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
       - name: Öffentliche Server-Zertifikate überprüfen
         run: |
           for host in stundenplan24.de www.stundenplan24.de z1.stundenplan24.de z2.stundenplan24.de z3.stundenplan24.de; do
@@ -28,4 +31,15 @@ jobs:
             echo "::notice::Zusatz 3: $info"
           else
             echo "::warning::Zusatz 3: Serverzertifikat konnte nicht ausgelesen werden."
+          fi
+      - name: Zusatz 3 mit mitgeliefertem Zertifikat prüfen
+        run: |
+          root=app/src/main/res/raw/sectigo_public_server_authentication_root_r46.pem
+          actual=$(openssl x509 -in "$root" -outform DER | sha256sum | cut -d' ' -f1)
+          test "$actual" = 7bb647a62aeeac88bf257aa522d01ffea395e0ab45c73f93f65654ec38f25a06
+          awk '/-----BEGIN CERTIFICATE-----/{n++; inside=1} inside {print > (ENVIRON["RUNNER_TEMP"] "/chain-" n ".pem")} /-----END CERTIFICATE-----/{close(ENVIRON["RUNNER_TEMP"] "/chain-" n ".pem"); inside=0}' "$RUNNER_TEMP/z3-chain"
+          openssl verify -no-CApath -no-CAstore -CAfile "$root" -untrusted "$RUNNER_TEMP/chain-2.pem" -verify_hostname z3.stundenplan24.de "$RUNNER_TEMP/chain-1.pem"
+          if openssl verify -no-CApath -no-CAstore -CAfile "$root" -untrusted "$RUNNER_TEMP/chain-2.pem" -verify_hostname not-stundenplan.example "$RUNNER_TEMP/chain-1.pem"; then
+            echo 'Hostname verification unexpectedly succeeded' >&2
+            exit 1
           fi
