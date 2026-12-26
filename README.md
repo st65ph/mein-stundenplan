@@ -10,7 +10,7 @@ Unabhängige Android-App für Indiware-kompatible VpMobil-Pläne. **Früher Entw
 
 ## Stand
 
-Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über stundenplan24.de und auswählbare Zusatzserver, Tagesnavigation und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
+Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über www.stundenplan24.de und auswählbare Zusatzserver, Tagesnavigation und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
 
 **Noch nicht umgesetzt:** separater Indiware-Direktserver, automatischer Fallback zwischen Servern, Favoriten, Wochenübersicht, Kursfilter, Offline-Caching, echte Push-Nachrichten bzw. Hintergrundbenachrichtigungen und automatische Updateprüfung. Die Update-Seite führt derzeit zu GitHub Releases. Bitte nicht als funktionsgleichen Ersatz für VpMobil24 betrachten.
 
@@ -27,3 +27,5 @@ Für installierbare Updates müssen alle Builds **denselben dauerhaften privaten
 APK aus GitHub Releases herunterladen, öffnen und gegebenenfalls Androids Installation aus dieser Quelle erlauben. Es gibt keine Play-Store-Verteilung.
 
 Die Zusatzserver-Adressen entsprechen der öffentlichen [VpMobile24-Home-Assistant-Integration](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/blob/main/custom_components/vpmobile24/const.py). Der Abruf über Zusatzserver ist noch nicht mit echten Schulzugängen getestet. Bestehende Schulen bleiben bei der Aktualisierung auf dem bisherigen Standardserver; der gewünschte Zusatzserver lässt sich in den Einstellungen pro Schule auswählen.
+
+Beim Standardserver wird `www.stundenplan24.de` verwendet. Die HTTPS-Zertifikatsprüfung bleibt aktiv. Der TLS-Check im Pull Request überprüft die öffentlichen Server ohne Schulnummer oder Passwort; erfolgreiche Prüfungen auf dem Runner garantieren keine Vertrauensstellung auf jedem Android-Gerät.
