@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,8 @@ import de.meinstundenplan.app.ui.theme.AppearanceStore
 import de.meinstundenplan.app.ui.plan.WeekDayResult
 import de.meinstundenplan.app.ui.plan.WeekGrid
 import de.meinstundenplan.app.ui.plan.schoolWeek
+import de.meinstundenplan.app.ui.favorites.FavoriteSettings
+import de.meinstundenplan.app.ui.favorites.planTypeLabel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -43,13 +46,17 @@ import java.time.format.DateTimeFormatter
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val dao = AppDatabase.getInstance(this).schoolDao()
+        val database = AppDatabase.getInstance(this)
+        val dao = database.schoolDao()
+        val favoriteDao = database.favoriteDao()
         val secret = androidx.security.crypto.EncryptedSharedPreferences.create(this, "credentials", androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build(), androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
         val appearanceStore = AppearanceStore(this)
         setContent {
             var appearance by remember { mutableStateOf(appearanceStore.load()) }
             AppAppearanceTheme(appearance) {
                 val schools by dao.observeAll().collectAsState(initial = emptyList())
+                val allFavorites by favoriteDao.observeAll().collectAsState(initial = emptyList())
+                var favoriteNotice by remember { mutableStateOf("") }
                 var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates, 3: Design
                 var add by remember { mutableStateOf(false) }
                 var serverSuffix by remember { mutableIntStateOf(0) }
@@ -60,7 +67,8 @@ class MainActivity : ComponentActivity() {
                 var plan by remember { mutableStateOf<TimetableDay?>(null) }; var selection by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
-                LaunchedEffect(active?.id, type) { selection = "" }
+                val favorites = allFavorites.filter { it.schoolId == active?.id }
+                LaunchedEffect(active?.id) { selection = ""; favoriteNotice = "" }
                 LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView) {
                     plan = null; weekDays = emptyList(); message = ""
                     if (active != null) {
@@ -82,12 +90,12 @@ class MainActivity : ComponentActivity() {
                                 }.awaitAll()
                             }
                             val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
-                            if (selection !in names && names.isNotEmpty()) selection = names.first()
+                            if (selection.isEmpty() && names.isNotEmpty()) selection = names.first()
                         } else {
                             try {
                                 val loaded = client.load(active, passwordForSchool, type, date)
                                 plan = loaded
-                                if (selection !in loaded.classes && loaded.classes.isNotEmpty()) selection = loaded.classes.keys.sorted().first()
+                                if (selection.isEmpty() && loaded.classes.isNotEmpty()) selection = loaded.classes.keys.sorted().first()
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -101,7 +109,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; 4 -> "Favoriten"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
                             if (page != 0) IconButton(onClick = { page = if (page > 1) 1 else 0 }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
                             } else IconButton(onClick = { page = 1 }) {
@@ -129,7 +137,19 @@ class MainActivity : ComponentActivity() {
                                 Text("Dein Stundenplan", style = MaterialTheme.typography.headlineMedium)
                                 Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { type = t }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
+                                if (favorites.isNotEmpty()) {
+                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        items(favorites, key = { "${it.schoolId}:${it.planType}:${it.name}" }) { favorite ->
+                                            val favoriteType = PlanType.entries.find { it.name == favorite.planType }
+                                            if (favoriteType != null) FilterChip(
+                                                selected = type == favoriteType && selection == favorite.name,
+                                                onClick = { type = favoriteType; selection = favorite.name },
+                                                label = { Text("★ ${favorite.name} · ${planTypeLabel(favoriteType)}", maxLines = 1) }
+                                            )
+                                        }
+                                    }
+                                }
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
                                     FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
@@ -157,6 +177,7 @@ class MainActivity : ComponentActivity() {
                                     Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
                                     WeekGrid(weekDays, selection, Modifier.weight(1f))
                                 } else if (!weekView && plan != null) {
+                                    if (selection.isNotEmpty() && selection !in plan!!.classes) Text("Für $selection gibt es in diesem Plan keinen Eintrag.")
                                     LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(plan!!.classes[selection]?.lessons ?: emptyList()) { lesson ->
                                             Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
@@ -190,8 +211,27 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     item { Button(onClick = { add = true }) { Text("Schule hinzufügen") } }
-                                    item { HorizontalDivider(); TextButton(onClick = { page = 3 }) { Text("App-Design") } }
+                                    item { HorizontalDivider(); TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
+                                    item { TextButton(onClick = { page = 3 }) { Text("App-Design") } }
                                     item { TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
+                                }
+                            }
+                            4 -> {
+                                if (active == null) Text("Füge zuerst eine Schule hinzu, um Favoriten anzulegen.")
+                                else {
+                                    val availableNames = if (weekView) weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted() else plan?.classes?.keys?.sorted().orEmpty()
+                                    FavoriteSettings(active.displayName, favorites, type, selection, availableNames, favoriteNotice,
+                                        onAdd = { favoriteType, name ->
+                                            val schoolId = active.id
+                                            scope.launch {
+                                                val added = favoriteDao.addIfSpace(Favorite(schoolId, favoriteType.name, name))
+                                                favoriteNotice = if (added) "" else "Schon vorhanden oder maximal fünf Favoriten erreicht."
+                                            }
+                                        },
+                                        onRemove = { favorite ->
+                                            scope.launch { favoriteDao.remove(favorite.schoolId, favorite.planType, favorite.name); favoriteNotice = "" }
+                                        }
+                                    )
                                 }
                             }
                             3 -> AppearanceSettings(appearance) { updated ->
