@@ -24,6 +24,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.local.AppDatabase
 import de.meinstundenplan.app.data.model.*
+import de.meinstundenplan.app.ui.theme.AppAppearanceTheme
+import de.meinstundenplan.app.ui.theme.AppearanceSettings
+import de.meinstundenplan.app.ui.theme.AppearanceStore
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
 import javax.net.ssl.SSLHandshakeException
@@ -34,11 +37,12 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val dao = AppDatabase.getInstance(this).schoolDao()
         val secret = androidx.security.crypto.EncryptedSharedPreferences.create(this, "credentials", androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build(), androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
+        val appearanceStore = AppearanceStore(this)
         setContent {
-            val colors = if (android.os.Build.VERSION.SDK_INT >= 31) dynamicLightColorScheme(this) else lightColorScheme()
-            MaterialTheme(colorScheme = colors) {
+            var appearance by remember { mutableStateOf(appearanceStore.load()) }
+            AppAppearanceTheme(appearance) {
                 val schools by dao.observeAll().collectAsState(initial = emptyList())
-                var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates
+                var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates, 3: Design
                 var add by remember { mutableStateOf(false) }
                 var serverSuffix by remember { mutableIntStateOf(0) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
@@ -54,12 +58,12 @@ class MainActivity : ComponentActivity() {
                     }
                     loading = false
                 }
-                BackHandler(enabled = page != 0) { page = if (page == 2) 1 else 0 }
+                BackHandler(enabled = page != 0) { page = if (page > 1) 1 else 0 }
                 Scaffold(
                     topBar = {
                         Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
-                            if (page != 0) IconButton(onClick = { page = if (page == 2) 1 else 0 }) {
+                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                            if (page != 0) IconButton(onClick = { page = if (page > 1) 1 else 0 }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
                             } else IconButton(onClick = { page = 1 }) {
                                 Icon(Icons.Default.Settings, contentDescription = "Einstellungen")
@@ -115,8 +119,13 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     item { Button(onClick = { add = true }) { Text("Schule hinzufügen") } }
-                                    item { HorizontalDivider(); TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
+                                    item { HorizontalDivider(); TextButton(onClick = { page = 3 }) { Text("App-Design") } }
+                                    item { TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
                                 }
+                            }
+                            3 -> AppearanceSettings(appearance) { updated ->
+                                appearance = updated
+                                appearanceStore.save(updated)
                             }
                             2 -> { Text("Installiert: ${BuildConfig.VERSION_NAME}"); Text("Beta und stabile Versionen findest du auf der Downloadseite. Lade APKs nur aus vertrauenswürdigen Quellen herunter."); Button(onClick = { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/st65ph/mein-stundenplan/releases"))) }) { Text("Downloads öffnen") } }
 

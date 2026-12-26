@@ -5,7 +5,9 @@ on:
       - 'app/src/main/res/raw/sectigo_public_server_authentication_root_r46.pem'
       - 'app/src/main/res/xml/network_security_config.xml'
       - '.github/workflows/tls-diagnostics.yml'
-      - 'app/src/main/java/de/meinstundenplan/app/PlanClient.kt'
+      - 'app/src/main/java/**'
+      - 'app/src/test/**'
+      - 'app/build.gradle.kts'
 permissions:
   contents: read
 jobs:
@@ -52,5 +54,5 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Android-Release-Build inklusive Lint prüfen
-        run: ./gradlew assembleRelease --no-daemon
+      - name: Android-Release-Build und Unit-Tests prüfen
+        run: ./gradlew assembleRelease testDebugUnitTest --no-daemon
