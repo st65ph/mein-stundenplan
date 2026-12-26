@@ -10,7 +10,7 @@ Unabhängige Android-App für Indiware-kompatible VpMobil-Pläne. **Früher Entw
 
 ## Stand
 
-Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über www.stundenplan24.de und auswählbare Zusatzserver, Tages- und Wochenansicht (Montag bis Freitag), bis zu fünf Favoriten pro Schule, unterschiedliche App-Designs mit eigenen Farben und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
+Kotlin/Jetpack Compose, Android 8+. Mehrere Schulen, verschlüsselt gespeicherte Passwörter, datierter Abruf von Klassen-, Lehrer- und Raumplänen über www.stundenplan24.de und auswählbare Zusatzserver, Tages- und Wochenansicht (Montag bis Freitag) mit optionaler kompakter Darstellung, bis zu fünf Favoriten pro Schule, unterschiedliche App-Designs mit eigenen Farben und Markierung der im XML gekennzeichneten Änderungen. Die Verfügbarkeit der Planarten hängt von Schule und Zugang ab. Der Zugriff und das XML-Format konnten noch nicht mit einem echten Schulzugang geprüft werden.
 
 **Noch nicht umgesetzt:** separater Indiware-Direktserver, automatischer Fallback zwischen Servern, konfigurierbare Schultage, Kursfilter, Offline-Caching, echte Push-Nachrichten bzw. Hintergrundbenachrichtigungen und automatische Updateprüfung. Die Update-Seite führt derzeit zu GitHub Releases. Bitte nicht als funktionsgleichen Ersatz für VpMobil24 betrachten.
 
