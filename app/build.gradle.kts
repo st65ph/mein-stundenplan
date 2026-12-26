@@ -22,17 +22,6 @@ android {
         }
     }
 
-    signingConfigs {
-        if (System.getenv("SIGNING_STORE_FILE") != null) {
-            create("distribution") {
-                storeFile = file(System.getenv("SIGNING_STORE_FILE"))
-                storePassword = System.getenv("SIGNING_STORE_PASSWORD")
-                keyAlias = System.getenv("SIGNING_KEY_ALIAS")
-                keyPassword = System.getenv("SIGNING_KEY_PASSWORD")
-            }
-        }
-    }
-
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -40,9 +29,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Für Open-Source ohne Play Store: Debug-Keystore wird in CI verwendet,
-            // später kannst du hier einen eigenen Keystore via Secrets einbinden.
-            signingConfig = signingConfigs.findByName("distribution") ?: signingConfigs.getByName("debug")
+            // Android requires a signature; these temporary builds use the debug key.
+            signingConfig = signingConfigs.getByName("debug")
         }
         debug {
             applicationIdSuffix = ".debug"

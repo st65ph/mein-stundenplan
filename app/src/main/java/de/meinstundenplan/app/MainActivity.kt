@@ -26,6 +26,7 @@ import de.meinstundenplan.app.data.local.AppDatabase
 import de.meinstundenplan.app.data.model.*
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.CancellationException
+import javax.net.ssl.SSLHandshakeException
 import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
@@ -49,7 +50,7 @@ class MainActivity : ComponentActivity() {
                     plan = null; selection = ""; message = ""
                     if (active != null) {
                         loading = true
-                        runCatching { PlanClient().load(active, secret.getString(active.id.toString(), "") ?: "", type, date) }.onSuccess { plan = it; selection = it.classes.keys.firstOrNull() ?: "" }.onFailure { if (it is CancellationException) throw it; message = it.message ?: "Abruf fehlgeschlagen" }
+                        runCatching { PlanClient().load(active, secret.getString(active.id.toString(), "") ?: "", type, date) }.onSuccess { plan = it; selection = it.classes.keys.firstOrNull() ?: "" }.onFailure { if (it is CancellationException) throw it; message = if (it is SSLHandshakeException) "Die sichere Verbindung zum ausgewählten Download-Server konnte nicht überprüft werden. Bitte prüfe in den Einstellungen den Server und die automatische Uhrzeit. Deine Zugangsdaten wurden nicht übertragen." else it.message ?: "Abruf fehlgeschlagen" }
                     }
                     loading = false
                 }
