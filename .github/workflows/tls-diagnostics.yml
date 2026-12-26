@@ -52,5 +52,5 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Android-Debug-Build prüfen
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Android-Release-Build inklusive Lint prüfen
+        run: ./gradlew assembleRelease --no-daemon
