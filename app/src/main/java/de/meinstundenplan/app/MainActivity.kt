@@ -31,6 +31,8 @@ import de.meinstundenplan.app.ui.theme.AppearanceSettings
 import de.meinstundenplan.app.ui.theme.AppearanceStore
 import de.meinstundenplan.app.ui.plan.WeekDayResult
 import de.meinstundenplan.app.ui.plan.WeekGrid
+import de.meinstundenplan.app.ui.plan.CompactDayList
+import de.meinstundenplan.app.ui.plan.CompactWeekGrid
 import de.meinstundenplan.app.ui.plan.schoolWeek
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -51,7 +53,9 @@ class MainActivity : ComponentActivity() {
         val favoriteDao = database.favoriteDao()
         val secret = androidx.security.crypto.EncryptedSharedPreferences.create(this, "credentials", androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build(), androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
         val appearanceStore = AppearanceStore(this)
+        val planPreferences = getSharedPreferences("plan_display", MODE_PRIVATE)
         setContent {
+            var compact by remember { mutableStateOf(planPreferences.getBoolean("compact", true)) }
             var appearance by remember { mutableStateOf(appearanceStore.load()) }
             AppAppearanceTheme(appearance) {
                 val schools by dao.observeAll().collectAsState(initial = emptyList())
@@ -131,11 +135,13 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { padding ->
-                    Column(Modifier.padding(padding).fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(Modifier.padding(padding).fillMaxSize().padding(if (page == 0 && compact) 10.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (page == 0 && compact) 4.dp else 12.dp)) {
                         when(page) {
                             0 -> {
-                                Text("Dein Stundenplan", style = MaterialTheme.typography.headlineMedium)
-                                Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
+                                if (!compact || active == null) {
+                                    Text("Dein Stundenplan", style = MaterialTheme.typography.headlineMedium)
+                                    Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
+                                }
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
                                 if (favorites.isNotEmpty()) {
                                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -149,10 +155,26 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
-                                    FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                if (compact) {
+                                    var typeExpanded by remember { mutableStateOf(false) }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Box {
+                                            OutlinedButton(onClick = { typeExpanded = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                                Text(when(type) { PlanType.KLASSEN -> "Klassen ▾"; PlanType.LEHRER -> "Lehrer ▾"; PlanType.RAEUME -> "Räume ▾" })
+                                            }
+                                            DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
+                                                PlanType.entries.forEach { t -> DropdownMenuItem(text = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }, onClick = { if (type != t) { type = t; selection = "" }; typeExpanded = false }) }
+                                            }
+                                        }
+                                        FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
+                                        FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                    }
+                                } else {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                        FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
+                                        FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                    }
                                 }
                                 val dates = schoolWeek(date)
                                 val label = if (weekView) "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}" else date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
@@ -174,11 +196,13 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                                 if (weekView && weekDays.isNotEmpty()) {
-                                    Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
-                                    WeekGrid(weekDays, selection, Modifier.weight(1f))
+                                    if (!compact) Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
+                                    if (compact) CompactWeekGrid(weekDays, selection, Modifier.weight(1f))
+                                    else WeekGrid(weekDays, selection, Modifier.weight(1f))
                                 } else if (!weekView && plan != null) {
                                     if (selection.isNotEmpty() && selection !in plan!!.classes) Text("Für $selection gibt es in diesem Plan keinen Eintrag.")
-                                    LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    if (compact) CompactDayList(plan!!.classes[selection]?.lessons ?: emptyList(), Modifier.weight(1f))
+                                    else LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                         items(plan!!.classes[selection]?.lessons ?: emptyList()) { lesson ->
                                             Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
                                                 Column(Modifier.fillMaxWidth().padding(16.dp)) {
@@ -211,7 +235,14 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                     item { Button(onClick = { add = true }) { Text("Schule hinzufügen") } }
-                                    item { HorizontalDivider(); TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
+                                    item {
+                                        HorizontalDivider()
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(Modifier.weight(1f)) { Text("Kompakter Stundenplan"); Text("Weniger Platz pro Stunde", style = MaterialTheme.typography.bodySmall) }
+                                            Switch(checked = compact, onCheckedChange = { compact = it; planPreferences.edit().putBoolean("compact", it).apply() })
+                                        }
+                                    }
+                                    item { TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
                                     item { TextButton(onClick = { page = 3 }) { Text("App-Design") } }
                                     item { TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
                                 }
