@@ -36,6 +36,10 @@ import de.meinstundenplan.app.ui.plan.CompactWeekGrid
 import de.meinstundenplan.app.ui.plan.PlanDateHeader
 import de.meinstundenplan.app.ui.plan.PlanActionBar
 import de.meinstundenplan.app.ui.plan.schoolWeek
+import de.meinstundenplan.app.ui.plan.SchoolOptions
+import de.meinstundenplan.app.data.derived.derivePlan
+import de.meinstundenplan.app.data.holidays.HolidayClient
+import de.meinstundenplan.app.data.holidays.SchoolHoliday
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
 import kotlinx.coroutines.launch
@@ -57,6 +61,7 @@ class MainActivity : ComponentActivity() {
         val appearanceStore = AppearanceStore(this)
         val planPreferences = getSharedPreferences("plan_display", MODE_PRIVATE)
         setContent {
+            var schoolOptionsVersion by remember { mutableIntStateOf(0) }
             var compact by remember { mutableStateOf(planPreferences.getBoolean("compact", true)) }
             var appearance by remember { mutableStateOf(appearanceStore.load()) }
             AppAppearanceTheme(appearance) {
@@ -74,20 +79,39 @@ class MainActivity : ComponentActivity() {
                 var plan by remember { mutableStateOf<TimetableDay?>(null) }; var selection by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
+                val holidayState = remember(active?.id, schoolOptionsVersion) { active?.let { planPreferences.getString("holiday_state_${it.id}", "") } ?: "" }
+                val derivedEnabled = remember(active?.id, schoolOptionsVersion) { active?.let { planPreferences.getBoolean("derived_${it.id}", false) } ?: false }
+                var holidays by remember { mutableStateOf<List<SchoolHoliday>>(emptyList()) }
+                var holidayError by remember { mutableStateOf("") }
+                LaunchedEffect(active?.id, holidayState, date, weekView, refreshGeneration) {
+                    holidays = emptyList(); holidayError = ""
+                    if (holidayState.isNotEmpty()) {
+                        val dates = if (weekView) schoolWeek(date) else listOf(date)
+                        val years = dates.flatMap { listOf(it.year - 1, it.year) }.toSet()
+                        try { holidays = HolidayClient.load(holidayState, years) }
+                        catch (e: CancellationException) { throw e }
+                        catch (e: Exception) { holidayError = "Ferientermine konnten nicht geladen werden." }
+                    }
+                }
                 val favorites = allFavorites.filter { it.schoolId == active?.id }
                 LaunchedEffect(active?.id) { selection = ""; favoriteNotice = "" }
-                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView, refreshGeneration) {
+                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView, refreshGeneration, derivedEnabled) {
                     plan = null; weekDays = emptyList(); message = ""
                     if (active != null) {
                         loading = true
                         val client = PlanClient()
                         val passwordForSchool = secret.getString(active.id.toString(), "") ?: ""
+                        suspend fun loadDay(day: LocalDate): TimetableDay {
+                            val derived = derivedEnabled && type != PlanType.KLASSEN
+                            val loaded = client.load(active, passwordForSchool, if (derived) PlanType.KLASSEN else type, day)
+                            return if (derived) derivePlan(loaded, type) else loaded
+                        }
                         if (weekView) {
                             weekDays = coroutineScope {
                                 schoolWeek(date).map { day ->
                                     async {
                                         try {
-                                            WeekDayResult(day, plan = client.load(active, passwordForSchool, type, day))
+                                            WeekDayResult(day, plan = loadDay(day))
                                         } catch (e: CancellationException) {
                                             throw e
                                         } catch (e: Exception) {
@@ -100,7 +124,7 @@ class MainActivity : ComponentActivity() {
                             if (selection.isEmpty() && names.isNotEmpty()) selection = names.first()
                         } else {
                             try {
-                                val loaded = client.load(active, passwordForSchool, type, date)
+                                val loaded = loadDay(date)
                                 plan = loaded
                                 if (selection.isEmpty() && loaded.classes.isNotEmpty()) selection = loaded.classes.keys.sorted().first()
                             } catch (e: CancellationException) {
@@ -214,12 +238,15 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                if (derivedEnabled && type != PlanType.KLASSEN) Text("Aus Klassenplänen abgeleitet · möglicherweise unvollständig", style = MaterialTheme.typography.labelSmall)
+                                if (holidayError.isNotBlank()) Text(holidayError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
+                                if (!weekView) holidays.filter { it.contains(date) }.forEach { Text("Ferien: ${it.name}", style = MaterialTheme.typography.labelLarge) }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
                                 if (weekView && weekDays.isNotEmpty()) {
                                     if (!compact) Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
-                                    if (compact) CompactWeekGrid(weekDays, selection, Modifier.weight(1f))
-                                    else WeekGrid(weekDays, selection, Modifier.weight(1f))
+                                    if (compact) CompactWeekGrid(weekDays, selection, Modifier.weight(1f), holidays)
+                                    else WeekGrid(weekDays, selection, Modifier.weight(1f), holidays)
                                 } else if (!weekView && plan != null) {
                                     if (selection.isNotEmpty() && selection !in plan!!.classes) Text("Für $selection gibt es in diesem Plan keinen Eintrag.")
                                     if (compact) CompactDayList(plan!!.classes[selection]?.lessons ?: emptyList(), Modifier.weight(1f))
@@ -250,8 +277,14 @@ class MainActivity : ComponentActivity() {
                                                     ServerSelector(school.serverSuffix) { selected ->
                                                         scope.launch { dao.setServer(school.id, selected) }
                                                     }
+                                                    SchoolOptions(
+                                                        state = remember(school.id, schoolOptionsVersion) { planPreferences.getString("holiday_state_${school.id}", "") ?: "" },
+                                                        derived = remember(school.id, schoolOptionsVersion) { planPreferences.getBoolean("derived_${school.id}", false) },
+                                                        onState = { planPreferences.edit().putString("holiday_state_${school.id}", it).apply(); schoolOptionsVersion++ },
+                                                        onDerived = { planPreferences.edit().putBoolean("derived_${school.id}", it).apply(); schoolOptionsVersion++ }
+                                                    )
                                                 }
-                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply() } }) { Text("Löschen") }
+                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); planPreferences.edit().remove("holiday_state_${school.id}").remove("derived_${school.id}").apply() } }) { Text("Löschen") }
                                             }
                                         }
                                     }
