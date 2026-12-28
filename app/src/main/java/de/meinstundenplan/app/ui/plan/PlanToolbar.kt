@@ -7,10 +7,9 @@ import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Today
-import androidx.compose.material.icons.filled.ViewAgenda
-import androidx.compose.material.icons.filled.ViewWeek
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -52,7 +51,7 @@ fun PlanDateHeader(date: LocalDate, week: Boolean, onToday: () -> Unit, onPrevio
 fun PlanActionBar(
     type: PlanType, selection: String, names: List<String>, favorites: List<Favorite>, week: Boolean, loading: Boolean,
     onType: (PlanType) -> Unit, onSelection: (String) -> Unit, onFavorite: (Favorite) -> Unit,
-    onManageFavorites: () -> Unit, onToggleView: () -> Unit, onRefresh: () -> Unit
+    onManageFavorites: () -> Unit, onSubjects: () -> Unit, onRefresh: () -> Unit
 ) {
     var typeMenu by remember { mutableStateOf(false) }
     var selectionMenu by remember { mutableStateOf(false) }
@@ -65,9 +64,7 @@ fun PlanActionBar(
                     PlanType.entries.forEach { option -> DropdownMenuItem(text = { Text(planTypeLabel(option)) }, onClick = { typeMenu = false; onType(option) }) }
                 }
             }
-            IconButton(onClick = onToggleView) {
-                Icon(if (week) Icons.Default.ViewAgenda else Icons.Default.ViewWeek, contentDescription = if (week) "Zur Tagesansicht wechseln" else "Zur Wochenansicht wechseln")
-            }
+            IconButton(onClick = onSubjects) { Icon(Icons.Default.Tune, contentDescription = "Fächer auswählen") }
             Box(Modifier.weight(1f)) {
                 TextButton(onClick = { selectionMenu = true }, modifier = Modifier.fillMaxWidth(), contentPadding = PaddingValues(horizontal = 4.dp)) {
                     Text(selection.ifEmpty { "Auswahl" } + " ▾", maxLines = 1, overflow = TextOverflow.Ellipsis)

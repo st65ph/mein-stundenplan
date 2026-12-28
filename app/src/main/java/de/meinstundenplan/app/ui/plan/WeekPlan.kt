@@ -1,12 +1,13 @@
 package de.meinstundenplan.app.ui.plan
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -31,6 +32,7 @@ internal fun periodsFor(days: List<WeekDayResult>, selected: String): List<Int> 
 
 @Composable
 fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList()) {
+    var errorDetails by remember { mutableStateOf<String?>(null) }
     val columnWidth = 138.dp
     val timeWidth = 55.dp
     val width = timeWidth + columnWidth * days.size
@@ -41,7 +43,7 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
             Row {
                 Box(Modifier.width(timeWidth).height(98.dp))
                 days.forEach { day ->
-                    Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp)) {
+                    Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier)) {
                         Column(Modifier.padding(6.dp)) {
                             Text(day.date.format(header), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                             holidays.filter { it.contains(day.date) }.forEach { Text(it.name, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
@@ -82,4 +84,6 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
             }
         }
     }
+    errorDetails?.let { error -> AlertDialog(onDismissRequest = { errorDetails = null }, title = { Text("Plan nicht verfügbar") }, text = { Text(error) }, confirmButton = { TextButton(onClick = { errorDetails = null }) { Text("Schließen") } }) }
+
 }
