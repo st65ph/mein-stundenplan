@@ -6,12 +6,9 @@ import org.junit.Test
 
 class PlanToolbarTest {
     @Test fun weekHeaderUsesMondayThroughFriday() {
-        assertEquals("4. Jan. – 8. Jan. 2027", planDateLabel(LocalDate.of(2027, 1, 6), true))
+        assertEquals("4. Jan. – 8. Jan. 2027", planDateLabel(LocalDate.of(2027, 1, 6)))
     }
     @Test fun weekCrossingYearShowsBothYears() {
-        assertEquals("28. Dez. 2026 – 1. Jan. 2027", planDateLabel(LocalDate.of(2026, 12, 30), true))
-    }
-    @Test fun dayHeaderShowsSelectedDate() {
-        assertEquals("6. Jan. 2027", planDateLabel(LocalDate.of(2027, 1, 6), false))
+        assertEquals("28. Dez. 2026 – 1. Jan. 2027", planDateLabel(LocalDate.of(2026, 12, 30)))
     }
 }
