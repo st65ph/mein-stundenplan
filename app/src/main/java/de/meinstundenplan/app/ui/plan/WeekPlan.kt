@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.model.TimetableDay
 import java.time.DayOfWeek
 import java.time.LocalDate
+import de.meinstundenplan.app.data.holidays.SchoolHoliday
 import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
@@ -29,7 +30,7 @@ internal fun periodsFor(days: List<WeekDayResult>, selected: String): List<Int> 
         .map { it.period }.distinct().sorted()
 
 @Composable
-fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier) {
+fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList()) {
     val columnWidth = 138.dp
     val timeWidth = 55.dp
     val width = timeWidth + columnWidth * days.size
@@ -43,6 +44,7 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
                     Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp)) {
                         Column(Modifier.padding(6.dp)) {
                             Text(day.date.format(header), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            holidays.filter { it.contains(day.date) }.forEach { Text(it.name, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                             if (day.error != null) Text(day.error, style = MaterialTheme.typography.labelSmall, maxLines = 2, color = MaterialTheme.colorScheme.error)
                             else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", style = MaterialTheme.typography.labelSmall)
                         }
