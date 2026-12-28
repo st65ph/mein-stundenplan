@@ -33,6 +33,8 @@ import de.meinstundenplan.app.ui.plan.WeekDayResult
 import de.meinstundenplan.app.ui.plan.WeekGrid
 import de.meinstundenplan.app.ui.plan.CompactDayList
 import de.meinstundenplan.app.ui.plan.CompactWeekGrid
+import de.meinstundenplan.app.ui.plan.PlanDateHeader
+import de.meinstundenplan.app.ui.plan.PlanActionBar
 import de.meinstundenplan.app.ui.plan.schoolWeek
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -67,13 +69,14 @@ class MainActivity : ComponentActivity() {
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
                 var weekView by remember { mutableStateOf(false) }
+                var refreshGeneration by remember { mutableIntStateOf(0) }
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 var plan by remember { mutableStateOf<TimetableDay?>(null) }; var selection by remember { mutableStateOf("") }; var message by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
                 val favorites = allFavorites.filter { it.schoolId == active?.id }
                 LaunchedEffect(active?.id) { selection = ""; favoriteNotice = "" }
-                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView) {
+                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView, refreshGeneration) {
                     plan = null; weekDays = emptyList(); message = ""
                     if (active != null) {
                         loading = true
@@ -112,7 +115,13 @@ class MainActivity : ComponentActivity() {
                 BackHandler(enabled = page != 0) { page = if (page > 1) 1 else 0 }
                 Scaffold(
                     topBar = {
-                        Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                        if (page == 0 && compact && active != null) {
+                            PlanDateHeader(date, weekView,
+                                onToday = { date = LocalDate.now() },
+                                onPrevious = { date = if (weekView) date.minusWeeks(1) else date.minusDays(1) },
+                                onNext = { date = if (weekView) date.plusWeeks(1) else date.plusDays(1) },
+                                onSettings = { page = 1 })
+                        } else Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; 4 -> "Favoriten"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
                             if (page != 0) IconButton(onClick = { page = if (page > 1) 1 else 0 }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
@@ -135,7 +144,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                 ) { padding ->
-                    Column(Modifier.padding(padding).fillMaxSize().padding(if (page == 0 && compact) 10.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (page == 0 && compact) 4.dp else 12.dp)) {
+                    Column(Modifier.padding(padding).fillMaxSize().padding(if (page == 0 && compact && active != null) 0.dp else 20.dp), verticalArrangement = Arrangement.spacedBy(if (page == 0 && compact) 4.dp else 12.dp)) {
                         when(page) {
                             0 -> {
                                 if (!compact || active == null) {
@@ -143,58 +152,70 @@ class MainActivity : ComponentActivity() {
                                     Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
                                 }
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
-                                if (favorites.isNotEmpty()) {
-                                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        items(favorites, key = { "${it.schoolId}:${it.planType}:${it.name}" }) { favorite ->
-                                            val favoriteType = PlanType.entries.find { it.name == favorite.planType }
-                                            if (favoriteType != null) FilterChip(
-                                                selected = type == favoriteType && selection == favorite.name,
-                                                onClick = { type = favoriteType; selection = favorite.name },
-                                                label = { Text("★ ${favorite.name} · ${planTypeLabel(favoriteType)}", maxLines = 1) }
-                                            )
-                                        }
-                                    }
-                                }
-                                if (compact) {
-                                    var typeExpanded by remember { mutableStateOf(false) }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        Box {
-                                            OutlinedButton(onClick = { typeExpanded = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
-                                                Text(when(type) { PlanType.KLASSEN -> "Klassen ▾"; PlanType.LEHRER -> "Lehrer ▾"; PlanType.RAEUME -> "Räume ▾" })
-                                            }
-                                            DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
-                                                PlanType.entries.forEach { t -> DropdownMenuItem(text = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }, onClick = { if (type != t) { type = t; selection = "" }; typeExpanded = false }) }
-                                            }
-                                        }
-                                        FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
-                                        FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
-                                    }
+                                val names = if (weekView) weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted() else plan?.classes?.keys?.sorted().orEmpty()
+                                if (compact && active != null) {
+                                    PlanActionBar(type, selection, names, favorites, weekView, loading,
+                                        onType = { selectedType -> if (type != selectedType) { type = selectedType; selection = "" } },
+                                        onSelection = { selection = it },
+                                        onFavorite = { favorite ->
+                                            PlanType.entries.find { it.name == favorite.planType }?.let { type = it; selection = favorite.name }
+                                        },
+                                        onManageFavorites = { favoriteNotice = ""; page = 4 },
+                                        onToggleView = { weekView = !weekView },
+                                        onRefresh = { refreshGeneration++ })
                                 } else {
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
-                                        FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                    if (favorites.isNotEmpty()) {
+                                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            items(favorites, key = { "${it.schoolId}:${it.planType}:${it.name}" }) { favorite ->
+                                                val favoriteType = PlanType.entries.find { it.name == favorite.planType }
+                                                if (favoriteType != null) FilterChip(
+                                                    selected = type == favoriteType && selection == favorite.name,
+                                                    onClick = { type = favoriteType; selection = favorite.name },
+                                                    label = { Text("★ ${favorite.name} · ${planTypeLabel(favoriteType)}", maxLines = 1) }
+                                                )
+                                            }
+                                        }
                                     }
-                                }
-                                val dates = schoolWeek(date)
-                                val label = if (weekView) "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}" else date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    OutlinedButton(onClick = { date = if (weekView) date.minusWeeks(1) else date.minusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("‹") }
-                                    Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)
-                                    OutlinedButton(onClick = { date = if (weekView) date.plusWeeks(1) else date.plusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("›") }
+                                    if (compact) {
+                                        var typeExpanded by remember { mutableStateOf(false) }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                            Box {
+                                                OutlinedButton(onClick = { typeExpanded = true }, contentPadding = PaddingValues(horizontal = 10.dp)) {
+                                                    Text(when(type) { PlanType.KLASSEN -> "Klassen ▾"; PlanType.LEHRER -> "Lehrer ▾"; PlanType.RAEUME -> "Räume ▾" })
+                                                }
+                                                DropdownMenu(expanded = typeExpanded, onDismissRequest = { typeExpanded = false }) {
+                                                    PlanType.entries.forEach { t -> DropdownMenuItem(text = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }, onClick = { if (type != t) { type = t; selection = "" }; typeExpanded = false }) }
+                                                }
+                                            }
+                                            FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
+                                            FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                        }
+                                    } else {
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
+                                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            FilterChip(selected = !weekView, onClick = { weekView = false }, label = { Text("Tag") })
+                                            FilterChip(selected = weekView, onClick = { weekView = true }, label = { Text("Woche") })
+                                        }
+                                    }
+                                    val dates = schoolWeek(date)
+                                    val label = if (weekView) "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}" else date.format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        OutlinedButton(onClick = { date = if (weekView) date.minusWeeks(1) else date.minusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("‹") }
+                                        Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)
+                                        OutlinedButton(onClick = { date = if (weekView) date.plusWeeks(1) else date.plusDays(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("›") }
+                                    }
+                                    if (names.isNotEmpty()) {
+                                        var expanded by remember { mutableStateOf(false) }
+                                        Box {
+                                            OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
+                                            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
+                                                names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selection = key; expanded = false }) }
+                                            }
+                                        }
+                                    }
                                 }
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
-                                val names = if (weekView) weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted() else plan?.classes?.keys?.sorted().orEmpty()
-                                if (names.isNotEmpty()) {
-                                    var expanded by remember { mutableStateOf(false) }
-                                    Box {
-                                        OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
-                                        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                            names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selection = key; expanded = false }) }
-                                        }
-                                    }
-                                }
                                 if (weekView && weekDays.isNotEmpty()) {
                                     if (!compact) Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
                                     if (compact) CompactWeekGrid(weekDays, selection, Modifier.weight(1f))
