@@ -45,31 +45,6 @@ private fun LessonDetails(lesson: Lesson, onClose: () -> Unit) {
 }
 
 @Composable
-fun CompactDayList(lessons: List<Lesson>, modifier: Modifier = Modifier) {
-    var details by remember { mutableStateOf<Lesson?>(null) }
-    if (lessons.isEmpty()) {
-        Text("Keine Stunden für diese Auswahl.", style = MaterialTheme.typography.bodySmall)
-    } else {
-        LazyColumn(modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            items(lessons) { lesson ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable { details = lesson },
-                    colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)
-                ) {
-                    Row(Modifier.fillMaxWidth().heightIn(min = 40.dp).padding(horizontal = 8.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("${lesson.period}.", fontWeight = FontWeight.Bold)
-                        Text(lesson.subject?.takeIf { it.isNotBlank() } ?: "–", modifier = Modifier.weight(0.8f), maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
-                        Text(listOfNotNull(lesson.teacher?.takeIf { it.isNotBlank() }, lesson.room?.takeIf { it.isNotBlank() }, lesson.timeRange.takeIf { it.isNotEmpty() }).joinToString(" · "), modifier = Modifier.weight(1.2f), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodySmall)
-                        if (!lesson.info.isNullOrBlank() || lesson.isChanged || lesson.isCancelled) Text("ⓘ", style = MaterialTheme.typography.labelMedium)
-                    }
-                }
-            }
-        }
-    }
-    details?.let { LessonDetails(it) { details = null } }
-}
-
-@Composable
 fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList()) {
     var details by remember { mutableStateOf<Lesson?>(null) }
     var errorDetails by remember { mutableStateOf<String?>(null) }

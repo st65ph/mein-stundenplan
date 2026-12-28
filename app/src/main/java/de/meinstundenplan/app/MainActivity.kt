@@ -75,7 +75,6 @@ class MainActivity : ComponentActivity() {
                 var serverSuffix by remember { mutableIntStateOf(0) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
-                val weekView = true
                 var showSubjectFilter by remember { mutableStateOf(false) }
                 var refreshGeneration by remember { mutableIntStateOf(0) }
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
@@ -87,7 +86,7 @@ class MainActivity : ComponentActivity() {
                 val derivedEnabled = remember(active?.id, schoolOptionsVersion) { active?.let { planPreferences.getBoolean("derived_${it.id}", false) } ?: false }
                 var holidays by remember { mutableStateOf<List<SchoolHoliday>>(emptyList()) }
                 var holidayError by remember { mutableStateOf("") }
-                LaunchedEffect(active?.id, holidayState, date, weekView, refreshGeneration) {
+                LaunchedEffect(active?.id, holidayState, date, refreshGeneration) {
                     holidays = emptyList(); holidayError = ""
                     if (holidayState.isNotEmpty()) {
                         val dates = schoolWeek(date)
@@ -99,7 +98,7 @@ class MainActivity : ComponentActivity() {
                 }
                 val favorites = allFavorites.filter { it.schoolId == active?.id }
                 LaunchedEffect(active?.id) { selection = ""; favoriteNotice = "" }
-                LaunchedEffect(active?.id, active?.serverSuffix, date, type, weekView, refreshGeneration, derivedEnabled) {
+                LaunchedEffect(active?.id, active?.serverSuffix, date, type, refreshGeneration, derivedEnabled) {
                     weekDays = emptyList()
                     if (active != null) {
                         loading = true
@@ -128,7 +127,7 @@ class MainActivity : ComponentActivity() {
                 Scaffold(
                     topBar = {
                         if (page == 0 && compact && active != null) {
-                            PlanDateHeader(date, weekView,
+                            PlanDateHeader(date,
                                 onToday = { date = LocalDate.now() },
                                 onPrevious = { date = date.minusWeeks(1) },
                                 onNext = { date = date.plusWeeks(1) },
@@ -172,7 +171,7 @@ class MainActivity : ComponentActivity() {
                                     onChange = { planPreferences.edit().putStringSet(filterKey, it.toSet()).apply(); subjectFilterVersion++ },
                                     onDismiss = { showSubjectFilter = false })
                                 if (compact && active != null) {
-                                    PlanActionBar(type, selection, names, favorites, weekView, loading,
+                                    PlanActionBar(type, selection, names, favorites, loading,
                                         onType = { selectedType -> if (type != selectedType) { type = selectedType; selection = "" } },
                                         onSelection = { selection = it },
                                         onFavorite = { favorite ->

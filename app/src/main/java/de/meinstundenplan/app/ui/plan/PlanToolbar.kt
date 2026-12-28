@@ -27,21 +27,20 @@ private val germanMonths = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni"
 private fun formattedDay(date: LocalDate, withYear: Boolean): String =
     "${date.dayOfMonth}. ${germanMonths[date.monthValue - 1]}" + if (withYear) " ${date.year}" else ""
 
-internal fun planDateLabel(date: LocalDate, week: Boolean): String {
-    if (!week) return formattedDay(date, true)
+internal fun planDateLabel(date: LocalDate): String {
     val days = schoolWeek(date)
     return "${formattedDay(days.first(), days.first().year != days.last().year)} – ${formattedDay(days.last(), true)}"
 }
 
 @Composable
-fun PlanDateHeader(date: LocalDate, week: Boolean, onToday: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onSettings: () -> Unit) {
+fun PlanDateHeader(date: LocalDate, onToday: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onSettings: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onToday) { Icon(Icons.Default.Today, contentDescription = "Heute") }
-            IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = if (week) "Vorherige Woche" else "Vorheriger Tag") }
-            Text(planDateLabel(date, week), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+            IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Vorherige Woche") }
+            Text(planDateLabel(date), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 2)
-            IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = if (week) "Nächste Woche" else "Nächster Tag") }
+            IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Nächste Woche") }
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
         }
     }
@@ -49,7 +48,7 @@ fun PlanDateHeader(date: LocalDate, week: Boolean, onToday: () -> Unit, onPrevio
 
 @Composable
 fun PlanActionBar(
-    type: PlanType, selection: String, names: List<String>, favorites: List<Favorite>, week: Boolean, loading: Boolean,
+    type: PlanType, selection: String, names: List<String>, favorites: List<Favorite>, loading: Boolean,
     onType: (PlanType) -> Unit, onSelection: (String) -> Unit, onFavorite: (Favorite) -> Unit,
     onManageFavorites: () -> Unit, onSubjects: () -> Unit, onRefresh: () -> Unit
 ) {
