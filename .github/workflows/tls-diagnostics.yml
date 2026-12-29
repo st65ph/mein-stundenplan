@@ -55,4 +55,12 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
       - name: Android-Release-Build und Unit-Tests prüfen
-        run: ./gradlew assembleRelease testDebugUnitTest --no-daemon
+        run: |
+          set +e
+          ./gradlew assembleRelease testDebugUnitTest --no-daemon --console=plain > "$RUNNER_TEMP/build.log" 2>&1
+          result=$?
+          cat "$RUNNER_TEMP/build.log"
+          if [ "$result" -ne 0 ]; then
+            grep -E '(^e: | FAILED$|^> |^Execution failed|^Caused by:|^\* What went wrong:)' "$RUNNER_TEMP/build.log" | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+          fi
+          exit "$result"
