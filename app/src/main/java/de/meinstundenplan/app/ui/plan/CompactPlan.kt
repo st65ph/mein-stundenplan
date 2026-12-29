@@ -63,13 +63,13 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
                         Card(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 50.dp).padding(1.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                             Column(Modifier.padding(3.dp)) {
                                 Text(day.date.format(header), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                holidays.filter { it.contains(day.date) }.forEach { Text(it.name, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                 if (day.error != null) Text(if (day.error.startsWith("Kein Plan gefunden")) "Kein Plan" else "Fehler ⓘ", color = if (day.error.startsWith("Kein Plan gefunden")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.error, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
                 }
+                HolidayBlocks(days, holidays, timeWidth, dayWidth)
                 if (periods.isEmpty()) {
                     Text("Keine Stunden für die Auswahl in dieser Woche verfügbar.", modifier = Modifier.padding(8.dp), style = MaterialTheme.typography.bodySmall)
                 } else LazyColumn(Modifier.weight(1f)) {

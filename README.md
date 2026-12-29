@@ -15,7 +15,7 @@ Android benötigt für die Installation möglicherweise die Freigabe für Apps a
 - Fächer pro Schule und ausgewähltem Plan ein- und ausblenden; neu auftauchende Fächer sind zunächst sichtbar.
 - Bis zu fünf Favoriten pro Schule.
 - Optionale automatische Prüfung und lokale Android-Benachrichtigung bei erkannten Änderungen.
-- Schulferien optional pro Schule und Bundesland anzeigen.
+- Schulferien optional pro Schule und Bundesland als zusammenhängende Blöcke in der Wochenansicht anzeigen. Vorhandene Unterrichtseinträge bleiben sichtbar.
 - Lehrer- und Raumansichten optional aus verfügbaren Klassenplänen ableiten.
 
 Für den Abruf werden die von der Schule bereitgestellten Zugangsdaten benötigt. Die Verfügbarkeit und Vollständigkeit der Pläne hängen von Schule, Zugang und Server ab. Der Abruf eines Klassenplans über Zusatzserver 3 wurde mit einem Schulzugang getestet; andere Konfigurationen und Planarten können abweichen. Die App ist noch kein funktionsgleicher Ersatz für die Original-App.
