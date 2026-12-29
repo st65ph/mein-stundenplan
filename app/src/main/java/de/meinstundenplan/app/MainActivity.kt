@@ -44,6 +44,7 @@ import de.meinstundenplan.app.ui.plan.PlanActionBar
 import de.meinstundenplan.app.ui.plan.SubjectFilterDialog
 import de.meinstundenplan.app.ui.plan.availableSubjects
 import de.meinstundenplan.app.ui.plan.filterSubjects
+import de.meinstundenplan.app.ui.plan.subjectFilterPreferenceKey
 import de.meinstundenplan.app.ui.plan.schoolWeek
 import de.meinstundenplan.app.ui.plan.SchoolOptions
 import de.meinstundenplan.app.data.derived.derivePlan
@@ -205,7 +206,7 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
                                 val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
-                                val filterKey = "subjects_${active?.id}_${type.name}_${Uri.encode(selection)}"
+                                val filterKey = subjectFilterPreferenceKey(active?.id ?: 0L, type, selection)
                                 val hiddenSubjects = remember(filterKey, subjectFilterVersion) { planPreferences.getStringSet(filterKey, emptySet())?.toSet() ?: emptySet() }
                                 val visibleDays = remember(weekDays, selection, hiddenSubjects) { filterSubjects(weekDays, selection, hiddenSubjects) }
                                 if (showSubjectFilter) SubjectFilterDialog(availableSubjects(weekDays, selection), hiddenSubjects,
@@ -305,13 +306,13 @@ class MainActivity : ComponentActivity() {
                                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                             Column(Modifier.weight(1f)) {
                                                 Text("Automatisch aktualisieren und benachrichtigen")
-                                                Text("Prüft die nächsten fünf Schultage aller Schulen auf Änderungen. Erste erfolgreiche Abfrage dient als Ausgangsstand.", style = MaterialTheme.typography.bodySmall)
+                                                Text("Prüft die nächsten fünf Schultage. Favoriten und Fächerauswahl werden berücksichtigt; ohne Favoriten nur allgemeiner Hinweis. Der erste Abruf ist der Ausgangsstand.", style = MaterialTheme.typography.bodySmall)
                                             }
                                             Switch(checked = automatic, onCheckedChange = { enabled ->
                                                 automatic = enabled
                                                 syncPreferences(this@MainActivity).edit().putBoolean("enabled", enabled).apply()
                                                 schedulePlanChecks(this@MainActivity)
-                                                if (!enabled) getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply()
+                                                if (!enabled) { getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply(); snapshotStore(this@MainActivity).edit().clear().apply() }
                                                 if (enabled && Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                             })
                                         }

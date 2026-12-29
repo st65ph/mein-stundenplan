@@ -13,6 +13,9 @@ interface FavoriteDao {
     @Query("SELECT * FROM favorites ORDER BY createdAt ASC, name ASC")
     fun observeAll(): Flow<List<Favorite>>
 
+    @Query("SELECT * FROM favorites WHERE schoolId = :schoolId ORDER BY createdAt ASC, name ASC")
+    suspend fun forSchool(schoolId: Long): List<Favorite>
+
     @Query("SELECT COUNT(*) FROM favorites WHERE schoolId = :schoolId")
     suspend fun count(schoolId: Long): Int
 

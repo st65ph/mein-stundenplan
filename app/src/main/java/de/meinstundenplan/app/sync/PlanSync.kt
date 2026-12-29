@@ -19,11 +19,10 @@ import de.meinstundenplan.app.PlanClient
 import de.meinstundenplan.app.PlanNotFoundException
 import de.meinstundenplan.app.data.local.AppDatabase
 import de.meinstundenplan.app.data.model.PlanType
-import de.meinstundenplan.app.data.model.TimetableDay
+import de.meinstundenplan.app.ui.plan.subjectFilterPreferenceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.security.MessageDigest
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.util.concurrent.TimeUnit
@@ -57,62 +56,80 @@ class PlanCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
 internal fun daysToCheck(today: LocalDate): List<LocalDate> = generateSequence(today) { it.plusDays(1) }
     .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }.take(5).toList()
 
-// Stable content only: timestamps and XML order do not themselves indicate a lesson change.
-internal fun planFingerprint(day: TimetableDay): String {
-    val content = buildString {
-        day.classes.toSortedMap().forEach { (name, plan) ->
-            append(name.length).append(':').append(name)
-            plan.lessons.map { lesson -> listOf(lesson.period, lesson.startTime, lesson.endTime, lesson.subject,
-                lesson.subjectChanged, lesson.teacher, lesson.teacherChanged, lesson.room, lesson.roomChanged,
-                lesson.courseNumber, lesson.info, lesson.isCancelled).joinToString("") { value ->
-                    val text = value?.toString() ?: ""; "${text.length}:$text"
-                } }.sorted().forEach { append(it.length).append(':').append(it) }
-        }
-    }
-    return MessageDigest.getInstance("SHA-256").digest(content.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
-}
-
 suspend fun checkForChanges(context: Context) = syncMutex.withLock {
     if (!syncEnabled(context)) return@withLock
     val db = AppDatabase.getInstance(context)
     val secret = EncryptedSharedPreferences.create(context, "credentials", MasterKey.Builder(context).setKeyScheme(MasterKey.KeyScheme.AES256_GCM).build(), EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
-    val state = context.getSharedPreferences("plan_fingerprints", Context.MODE_PRIVATE)
+    val state = snapshotStore(context)
+    // Earlier versions stored only hashes, which cannot reconstruct field-level changes.
+    context.getSharedPreferences("plan_fingerprints", Context.MODE_PRIVATE).edit().clear().apply()
     val client = PlanClient()
     val days = daysToCheck(LocalDate.now())
-    var changed = false
-    db.schoolDao().getAll().forEach { school ->
+    val changes = mutableListOf<String>()
+    val schools = db.schoolDao().getAll()
+    val displayPreferences = context.getSharedPreferences("plan_display", Context.MODE_PRIVATE)
+    schools.forEach { school ->
+        val favorites = db.favoriteDao().forSchool(school.id).mapNotNull { favorite ->
+            val type = PlanType.entries.find { it.name == favorite.planType } ?: return@mapNotNull null
+            FavoriteFilter(type, favorite.name, displayPreferences.getStringSet(subjectFilterPreferenceKey(school.id, type, favorite.name), emptySet())?.toSet() ?: emptySet())
+        }
         val password = secret.getString(school.id.toString(), null) ?: return@forEach
         for (date in days) {
             try {
                 val plan = client.load(school, password, PlanType.KLASSEN, date)
+                if (!syncEnabled(context)) return@withLock
                 val key = "${school.id}:${date}"
-                val hash = planFingerprint(plan)
+                val current = snapshot(plan)
                 val previous = state.getString(key, null)
-                if (previous != null && previous != hash) changed = true
-                state.edit().putString(key, hash).apply()
+                val prefix = "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}"
+                when {
+                    previous == "missing" -> {
+                        if (favorites.isEmpty()) changes += "Es gibt eine Veränderung."
+                        else if (filterForFavorites(current, favorites).classes.isNotEmpty()) changes += "$prefix: Plan neu veröffentlicht"
+                    }
+                    previous != null -> {
+                        val old = runCatching { decodeSnapshot(previous) }.getOrNull()
+                        if (old != null) {
+                            val relevant = notificationChanges(old, current, favorites)
+                            changes += if (favorites.isEmpty()) relevant else relevant.map { "$prefix · $it" }
+                        }
+                    }
+                }
+                state.edit().putString(key, encodeSnapshot(current)).apply()
             } catch (e: CancellationException) { throw e }
             catch (_: PlanNotFoundException) {
+                if (!syncEnabled(context)) return@withLock
                 val key = "${school.id}:${date}"
                 val previous = state.getString(key, null)
-                if (previous != null && previous != "missing") changed = true
+                if (previous != null && previous != "missing") {
+                    if (favorites.isEmpty()) changes += "Es gibt eine Veränderung."
+                    else {
+                        val old = runCatching { decodeSnapshot(previous) }.getOrNull()
+                        if (old != null && filterForFavorites(old, favorites).classes.isNotEmpty()) changes += "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}: Plan nicht mehr verfügbar"
+                    }
+                }
                 state.edit().putString(key, "missing").apply()
             }
             catch (_: Exception) { /* Keep the previous baseline on failure. */ }
         }
     }
     // Bound storage to the current rolling window and configured schools.
-    val activeKeys = db.schoolDao().getAll().flatMap { school -> days.map { "${school.id}:$it" } }.toSet()
+    val activeKeys = schools.flatMap { school -> days.map { "${school.id}:$it" } }.toSet()
     state.edit().apply { state.all.keys.filter { it !in activeKeys }.forEach { remove(it) } }.apply()
-    if (changed && syncEnabled(context)) notifyPlanChange(context)
+    if (changes.isNotEmpty() && syncEnabled(context)) notifyPlanChange(context, changes.distinct())
 }
 
-private fun notifyPlanChange(context: Context) {
+private fun notifyPlanChange(context: Context, changes: List<String>) {
     if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Stundenplanänderungen", NotificationManager.IMPORTANCE_DEFAULT))
     val intent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    val text = changes.take(8).joinToString("\n") + if (changes.size > 8) "\nund ${changes.size - 8} weitere Änderungen" else ""
+    val publicNotification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
+        .setContentTitle("Stundenplan aktualisiert").setContentText("Es gibt Änderungen im Stundenplan.").build()
     val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("Stundenplan aktualisiert").setContentText("Ein Klassenplan hat sich geändert. Öffne die App für Details.")
+        .setContentTitle("Stundenplan aktualisiert").setContentText(changes.first())
+        .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicNotification)
         .setContentIntent(intent).setAutoCancel(true).build()
     try { NotificationManagerCompat.from(context).notify(1001, notification) } catch (_: SecurityException) { }
 }

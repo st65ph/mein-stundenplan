@@ -10,6 +10,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.model.Lesson
+import de.meinstundenplan.app.data.model.PlanType
+import android.net.Uri
+
+internal fun subjectFilterPreferenceKey(schoolId: Long, type: PlanType, selection: String): String =
+    "subjects_${schoolId}_${type.name}_${Uri.encode(selection)}"
 
 // Empty subjects use a separate key; newly encountered subjects are visible by default.
 internal fun subjectKey(lesson: Lesson): String = lesson.subject?.trim().orEmpty()
