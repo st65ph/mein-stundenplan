@@ -12,6 +12,7 @@ class FavoriteDaoTest {
     private class FakeFavorites : FavoriteDao {
         val rows = mutableListOf<Favorite>()
         override fun observeAll(): Flow<List<Favorite>> = MutableStateFlow(emptyList())
+        override suspend fun forSchool(schoolId: Long): List<Favorite> = rows.filter { it.schoolId == schoolId }
         override suspend fun count(schoolId: Long): Int = rows.count { it.schoolId == schoolId }
         override suspend fun insert(favorite: Favorite): Long {
             if (rows.any { it.schoolId == favorite.schoolId && it.planType == favorite.planType && it.name == favorite.name }) return -1
