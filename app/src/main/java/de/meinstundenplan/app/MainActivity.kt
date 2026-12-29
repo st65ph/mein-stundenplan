@@ -85,7 +85,7 @@ class MainActivity : ComponentActivity() {
             var schoolOptionsVersion by remember { mutableIntStateOf(0) }
             var compact by remember { mutableStateOf(planPreferences.getBoolean("compact", true)) }
             var appearance by remember { mutableStateOf(appearanceStore.load()) }
-            AppAppearanceTheme(appearance) {
+            AppAppearanceTheme(appearance, window) {
                 val loadedSchools by dao.observeAll().collectAsState(initial = null)
                 val schools = loadedSchools ?: emptyList()
                 var addingFirst by remember { mutableStateOf(false) }
