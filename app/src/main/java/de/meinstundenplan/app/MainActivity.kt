@@ -144,8 +144,11 @@ class MainActivity : ComponentActivity() {
                     if (holidayState.isNotEmpty()) {
                         val dates = schoolWeek(date)
                         val years = dates.flatMap { listOf(it.year - 1, it.year) }.toSet()
-                        try { holidays = HolidayClient.load(holidayState, years) }
-                        catch (e: CancellationException) { throw e }
+                        try {
+                            val result = HolidayClient.load(holidayState, years)
+                            holidays = result.holidays
+                            if (result.unavailableYears.isNotEmpty()) holidayError = "Ferientermine für ${result.unavailableYears.sorted().joinToString(", ")} konnten nicht geladen werden."
+                        } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { holidayError = "Ferientermine konnten nicht geladen werden." }
                     }
                 }
