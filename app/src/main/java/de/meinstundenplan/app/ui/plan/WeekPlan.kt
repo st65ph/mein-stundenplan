@@ -47,13 +47,13 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
                     Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier)) {
                         Column(Modifier.padding(6.dp)) {
                             Text(day.date.format(header), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            holidays.filter { it.contains(day.date) }.forEach { Text(it.name, style = MaterialTheme.typography.labelSmall, maxLines = 1) }
                             if (day.error != null) Text(day.error, style = MaterialTheme.typography.labelSmall, maxLines = 2, color = MaterialTheme.colorScheme.error)
                             else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
             }
+            HolidayBlocks(days, holidays, timeWidth, columnWidth)
             if (periods.isEmpty()) {
                 Text("Keine Stunden für die Auswahl in dieser Woche verfügbar.", modifier = Modifier.padding(12.dp))
             } else LazyColumn(Modifier.weight(1f)) {
