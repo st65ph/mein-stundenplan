@@ -311,7 +311,7 @@ class MainActivity : ComponentActivity() {
                                                 automatic = enabled
                                                 syncPreferences(this@MainActivity).edit().putBoolean("enabled", enabled).apply()
                                                 schedulePlanChecks(this@MainActivity)
-                                                if (!enabled) getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply()
+                                                if (!enabled) { getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply(); snapshotStore(this@MainActivity).edit().clear().apply() }
                                                 if (enabled && Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
                                             })
                                         }
