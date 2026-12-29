@@ -58,7 +58,7 @@ class PlanClient {
                 "Std" -> if (inLesson) {
                     fun flag(vararg keys: String) = keys.any { fields[it]?.let { v -> v.isNotBlank() && v != "0" && v != "false" } == true }
                     fun time(key: String) = fields[key]?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
-                    lessons.add(Lesson(period = fields["St"]?.toIntOrNull() ?: 0, startTime = time("Beginn"), endTime = time("Ende"), subject = fields["Fa"], subjectChanged = flag("FaAe", "FaGeaendert"), teacher = fields["Le"], teacherChanged = flag("LeAe", "LeGeaendert"), room = fields["Ra"], roomChanged = flag("RaAe", "RaGeaendert"), courseNumber = fields["Nr"], info = fields["If"], isCancelled = fields["If"]?.contains("entfällt", true) == true))
+                    lessons.add(Lesson(period = fields["St"]?.toIntOrNull() ?: 0, startTime = time("Beginn"), endTime = time("Ende"), subject = fields["Fa"], subjectChanged = flag("FaAe", "FaGeaendert"), teacher = fields["Le"], teacherChanged = flag("LeAe", "LeGeaendert"), room = fields["Ra"], roomChanged = flag("RaAe", "RaGeaendert"), courseNumber = fields["Nr"], info = fields["If"], isCancelled = fields["If"]?.contains("entfällt", true) == true || isCancellationMarker(fields["Fa"])))
                     inLesson = false
                 }
                 "Kl" -> { if (name.isNotBlank()) classes[name] = ClassPlan(name, lessons.toList()); inClass = false }

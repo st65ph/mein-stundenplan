@@ -71,7 +71,7 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
                                 lessons.forEach { lesson ->
                                     Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(7.dp)) {
-                                            Text(lesson.subject?.takeIf { it.isNotBlank() } ?: "–", fontWeight = FontWeight.Bold)
+                                            Text(lesson.displaySubject, fontWeight = FontWeight.Bold)
                                             lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                             lesson.room?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                             lesson.info?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall) }
