@@ -45,7 +45,7 @@ private fun LessonDetails(lesson: Lesson, onClose: () -> Unit) {
 }
 
 @Composable
-fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList()) {
+fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
     var details by remember { mutableStateOf<Lesson?>(null) }
     var errorDetails by remember { mutableStateOf<String?>(null) }
     val periods = periodsFor(days, selected)
@@ -54,7 +54,8 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
         val timeWidth = 40.dp
         val dayWidth = compactDayWidth(maxWidth.value, timeWidth.value, days.size).dp
         val gridWidth = timeWidth + dayWidth * days.size
-        Column(Modifier.fillMaxSize().horizontalScroll(rememberScrollState())) {
+        val scrollState = rememberScrollState()
+        Column(Modifier.fillMaxSize().weekSwipeNavigation(scrollState, onPreviousWeek, onNextWeek).horizontalScroll(scrollState)) {
             Column(Modifier.width(gridWidth).fillMaxHeight()) {
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(timeWidth).fillMaxHeight())

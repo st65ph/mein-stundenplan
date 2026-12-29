@@ -11,7 +11,7 @@ Android benötigt für die Installation möglicherweise die Freigabe für Apps a
 ## Funktionen
 
 - Mehrere Schulen mit verschlüsselt gespeicherten Passwörtern; Standard- und Zusatzserver pro Schule einstellbar. Die zuletzt geöffnete Schule und die zuletzt gewählte Klasse bzw. Planansicht pro Schule bleiben gespeichert.
-- Wochenansicht für Montag bis Freitag, mit kompakter Darstellung, wählbaren Designs und Hervorhebung gekennzeichneter Änderungen.
+- Wochenansicht für Montag bis Freitag, mit kompakter Darstellung, wählbaren Designs und Hervorhebung gekennzeichneter Änderungen. Durch horizontales Wischen im Plan oder mit den Pfeilen wechselst du die Woche. Wenn der Plan breiter als das Display ist, wird zuerst seitlich im Plan gescrollt; am Rand wechselt ein weiteres Wischen die Woche.
 - Fächer pro Schule und ausgewähltem Plan ein- und ausblenden; neu auftauchende Fächer sind zunächst sichtbar.
 - Bis zu fünf Favoriten pro Schule.
 - Optionale automatische Prüfung und lokale Android-Benachrichtigung bei erkannten Änderungen.

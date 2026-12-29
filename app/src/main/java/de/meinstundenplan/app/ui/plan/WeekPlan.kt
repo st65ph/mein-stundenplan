@@ -31,14 +31,15 @@ internal fun periodsFor(days: List<WeekDayResult>, selected: String): List<Int> 
         .map { it.period }.distinct().sorted()
 
 @Composable
-fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList()) {
+fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
     var errorDetails by remember { mutableStateOf<String?>(null) }
     val columnWidth = 138.dp
     val timeWidth = 55.dp
     val width = timeWidth + columnWidth * days.size
     val header = DateTimeFormatter.ofPattern("EEE\ndd.MM.", Locale.GERMAN)
     val periods = periodsFor(days, selected)
-    Column(modifier.horizontalScroll(rememberScrollState())) {
+    val scrollState = rememberScrollState()
+    Column(modifier.weekSwipeNavigation(scrollState, onPreviousWeek, onNextWeek).horizontalScroll(scrollState)) {
         Column(Modifier.width(width).fillMaxHeight()) {
             Row {
                 Box(Modifier.width(timeWidth).height(98.dp))
