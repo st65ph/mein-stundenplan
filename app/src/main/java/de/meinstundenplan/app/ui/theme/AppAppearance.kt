@@ -15,6 +15,13 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
 
@@ -27,23 +34,30 @@ data class Appearance(
     val design: AppDesign = AppDesign.SIMPLE,
     val mode: DisplayMode = DisplayMode.SYSTEM,
     val primary: String = "#6750A4",
-    val background: String = "#FFF8F0"
+    val background: String = "#FFF8F0",
+    val font: String = "SYSTEM"
 )
 
 internal fun validHex(value: String) = value.matches(Regex("#[0-9a-fA-F]{6}"))
 
-class AppearanceStore(context: Context) {
+class AppearanceStore(private val context: Context) {
     private val prefs = context.getSharedPreferences("appearance", Context.MODE_PRIVATE)
     fun load(): Appearance {
         val design = AppDesign.entries.find { it.name == prefs.getString("design", null) } ?: AppDesign.SIMPLE
         val mode = DisplayMode.entries.find { it.name == prefs.getString("mode", null) } ?: DisplayMode.SYSTEM
         val primary = prefs.getString("primary", null)?.takeIf(::validHex) ?: "#6750A4"
         val background = prefs.getString("background", null)?.takeIf(::validHex) ?: "#FFF8F0"
-        return Appearance(design, mode, primary, background)
+        val savedFont = prefs.getString("font", null) ?: "SYSTEM"
+        val font = when {
+            savedFont in setOf("SYSTEM", "SERIF", "MONOSPACE", "CURSIVE") -> savedFont
+            savedFont.startsWith("custom:") && ImportedFontStore(context).file(savedFont.removePrefix("custom:")) != null -> savedFont
+            else -> "SYSTEM"
+        }
+        return Appearance(design, mode, primary, background, font)
     }
     fun save(value: Appearance) {
         prefs.edit().putString("design", value.design.name).putString("mode", value.mode.name)
-            .putString("primary", value.primary).putString("background", value.background).apply()
+            .putString("primary", value.primary).putString("background", value.background).putString("font", value.font).apply()
     }
 }
 
@@ -119,11 +133,58 @@ fun AppAppearanceTheme(appearance: Appearance, window: Window, content: @Composa
             window.isStatusBarContrastEnforced = false
         }
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val family = remember(appearance.font) {
+        when (appearance.font) {
+            "SERIF" -> FontFamily.Serif
+            "MONOSPACE" -> FontFamily.Monospace
+            "CURSIVE" -> FontFamily.Cursive
+            else -> if (appearance.font.startsWith("custom:")) {
+                val file = ImportedFontStore(context).file(appearance.font.removePrefix("custom:"))
+                file?.let { runCatching { FontFamily(Font(it)) }.getOrNull() } ?: FontFamily.Default
+            } else FontFamily.Default
+        }
+    }
+    val typography = remember(family) { typographyWithFamily(family) }
+    MaterialTheme(colorScheme = colors, typography = typography, content = content)
+}
+
+private fun typographyWithFamily(family: FontFamily): Typography {
+    val t = Typography()
+    return Typography(
+        displayLarge = t.displayLarge.copy(fontFamily = family), displayMedium = t.displayMedium.copy(fontFamily = family), displaySmall = t.displaySmall.copy(fontFamily = family),
+        headlineLarge = t.headlineLarge.copy(fontFamily = family), headlineMedium = t.headlineMedium.copy(fontFamily = family), headlineSmall = t.headlineSmall.copy(fontFamily = family),
+        titleLarge = t.titleLarge.copy(fontFamily = family), titleMedium = t.titleMedium.copy(fontFamily = family), titleSmall = t.titleSmall.copy(fontFamily = family),
+        bodyLarge = t.bodyLarge.copy(fontFamily = family), bodyMedium = t.bodyMedium.copy(fontFamily = family), bodySmall = t.bodySmall.copy(fontFamily = family),
+        labelLarge = t.labelLarge.copy(fontFamily = family), labelMedium = t.labelMedium.copy(fontFamily = family), labelSmall = t.labelSmall.copy(fontFamily = family)
+    )
 }
 
 @Composable
 fun AppearanceSettings(appearance: Appearance, onChange: (Appearance) -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val store = remember { ImportedFontStore(context) }
+    val scope = rememberCoroutineScope()
+    val latestAppearance by rememberUpdatedState(appearance)
+    val latestOnChange by rememberUpdatedState(onChange)
+    var imported by remember { mutableStateOf(store.list()) }
+    var busy by remember { mutableStateOf(false) }
+    var fontNotice by remember { mutableStateOf("") }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null && !busy) {
+            busy = true
+            scope.launch {
+                try {
+                    val font = withContext(Dispatchers.IO) { store.import(uri) }
+                    imported = store.list()
+                    latestOnChange(latestAppearance.copy(font = "custom:${font.id}"))
+                    fontNotice = "Schriftart importiert und ausgewählt."
+                } catch (e: Exception) {
+                    if (e is kotlinx.coroutines.CancellationException) throw e
+                    fontNotice = e.message ?: "Die Schriftart konnte nicht importiert werden."
+                } finally { busy = false }
+            }
+        }
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Gestalte deine App", style = MaterialTheme.typography.headlineSmall)
         Text("Wähle ein Design und den Anzeigemodus. Deine Auswahl wird auf diesem Gerät gespeichert.")
@@ -137,6 +198,27 @@ fun AppearanceSettings(appearance: Appearance, onChange: (Appearance) -> Unit) {
                 FilterChip(selected = appearance.mode == mode, onClick = { onChange(appearance.copy(mode = mode)) }, label = { Text(mode.label) })
             }
         }
+        Text("Schriftart", style = MaterialTheme.typography.titleMedium)
+        Text("Die Schrift gilt für die gesamte App. Eigene TTF- oder OTF-Dateien werden nur auf diesem Gerät gespeichert (maximal 10 MB pro Datei).", style = MaterialTheme.typography.bodySmall)
+        listOf("SYSTEM" to "Standard", "SERIF" to "Serifen", "MONOSPACE" to "Schreibmaschine", "CURSIVE" to "Handschrift").forEach { (id, label) ->
+            FilterChip(selected = appearance.font == id, onClick = { onChange(appearance.copy(font = id)) }, label = { Text(label) })
+        }
+        imported.forEach { font ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                FilterChip(selected = appearance.font == "custom:${font.id}", onClick = { onChange(appearance.copy(font = "custom:${font.id}")) }, label = { Text(font.name, maxLines = 1) }, modifier = Modifier.weight(1f))
+                TextButton(enabled = !busy, onClick = {
+                    try {
+                        if (appearance.font == "custom:${font.id}") onChange(appearance.copy(font = "SYSTEM"))
+                        store.delete(font.id)
+                        imported = store.list()
+                        fontNotice = "Schriftart entfernt."
+                    } catch (e: Exception) { fontNotice = e.message ?: "Entfernen fehlgeschlagen." }
+                }) { Text("Entfernen") }
+            }
+        }
+        OutlinedButton(enabled = !busy && imported.size < 10, onClick = { picker.launch(arrayOf("*/*")) }) { Text(if (busy) "Wird importiert …" else "Schriftart importieren") }
+        if (imported.size >= 10) Text("Maximal zehn eigene Schriftarten.", style = MaterialTheme.typography.bodySmall)
+        if (fontNotice.isNotBlank()) Text(fontNotice, style = MaterialTheme.typography.bodySmall)
         if (appearance.design == AppDesign.CUSTOM) {
             var primary by remember(appearance.primary) { mutableStateOf(appearance.primary) }
             var background by remember(appearance.background) { mutableStateOf(appearance.background) }
