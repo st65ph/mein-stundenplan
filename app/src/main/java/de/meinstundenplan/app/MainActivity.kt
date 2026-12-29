@@ -172,6 +172,27 @@ class MainActivity : ComponentActivity() {
                         catch (e: Exception) { holidayError = "Ferientermine konnten nicht geladen werden." }
                     }
                 }
+                var classCatalog by remember(active?.id, active?.serverSuffix) { mutableStateOf<TimetableDay?>(null) }
+                var catalogNotice by remember(active?.id, active?.serverSuffix) { mutableStateOf("") }
+                LaunchedEffect(active?.id, active?.serverSuffix, refreshGeneration) {
+                    if (active != null) {
+                        val client = PlanClient(planCache)
+                        val cached = client.loadCachedCatalog(active)
+                        if (cached != null) { classCatalog = cached.first; catalogNotice = "Gespeicherte Klassenliste – wird aktualisiert." }
+                        try {
+                            val passwordForSchool = secret.getString(active.id.toString(), "") ?: ""
+                            classCatalog = client.loadCatalog(active, passwordForSchool)
+                            catalogNotice = ""
+                        } catch (e: CancellationException) { throw e }
+                        catch (_: Exception) {
+                            catalogNotice = if (classCatalog != null) "Gespeicherte Klassenliste; möglicherweise veraltet." else "Klassenliste konnte nicht geladen werden."
+                        }
+                    }
+                }
+                LaunchedEffect(active?.id, type, classCatalog) {
+                    val names = classCatalog?.classes?.keys?.sorted().orEmpty()
+                    if (type == PlanType.KLASSEN && selectedPlan.type == type && selectedPlan.name.isEmpty() && names.isNotEmpty()) selectPlan(PlanSelection(type, names.first()))
+                }
                 val favorites = allFavorites.filter { it.schoolId == active?.id }
                 LaunchedEffect(active?.id) { favoriteNotice = "" }
                 LaunchedEffect(active?.id, active?.serverSuffix, date, type, refreshGeneration, derivedEnabled) {
@@ -245,7 +266,7 @@ class MainActivity : ComponentActivity() {
                                     Text(active?.displayName ?: "Füge zuerst eine Schule hinzu.", style = MaterialTheme.typography.bodyLarge)
                                 }
                                 if (active == null) Button(onClick = { add = true }) { Text("Schule hinzufügen") }
-                                val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
+                                val names = (weekDays.flatMap { it.plan?.classes?.keys.orEmpty() } + if (type == PlanType.KLASSEN) classCatalog?.classes?.keys.orEmpty() else emptySet()).distinct().sorted()
                                 val filterKey = subjectFilterPreferenceKey(active?.id ?: 0L, type, selection)
                                 val hiddenSubjects = remember(filterKey, subjectFilterVersion) { planPreferences.getStringSet(filterKey, emptySet())?.toSet() ?: emptySet() }
                                 val visibleDays = remember(weekDays, selection, hiddenSubjects) { filterSubjects(weekDays, selection, hiddenSubjects) }
@@ -256,7 +277,7 @@ class MainActivity : ComponentActivity() {
                                         confirmButton = { TextButton(enabled = className.isNotBlank(), onClick = { selectPlan(PlanSelection(PlanType.KLASSEN, className.trim())); showClassInput = false }) { Text("Übernehmen") } },
                                         dismissButton = { TextButton(onClick = { showClassInput = false }) { Text("Abbrechen") } })
                                 }
-                                if (showSubjectFilter) SubjectFilterDialog(availableSubjects(weekDays, selection), hiddenSubjects,
+                                if (showSubjectFilter) SubjectFilterDialog(availableSubjects(weekDays, selection, if (type == PlanType.KLASSEN) classCatalog else null), hiddenSubjects,
                                     onChange = { planPreferences.edit().putStringSet(filterKey, it.toSet()).apply(); subjectFilterVersion++ },
                                     onDismiss = { showSubjectFilter = false })
                                 if (compact && active != null) {
@@ -303,6 +324,7 @@ class MainActivity : ComponentActivity() {
                                         }
                                     }
                                 }
+                                if (type == PlanType.KLASSEN && catalogNotice.isNotBlank()) Text(catalogNotice, style = MaterialTheme.typography.labelSmall)
                                 if (!derivedEnabled && type != PlanType.KLASSEN) Text("Kein Zugriff? In den Schuleinstellungen lässt sich die Ableitung aus Klassenplänen aktivieren.", style = MaterialTheme.typography.labelSmall)
                                 if (derivedEnabled && type != PlanType.KLASSEN) Text("Aus Klassenplänen abgeleitet · möglicherweise unvollständig", style = MaterialTheme.typography.labelSmall)
                                 if (holidayError.isNotBlank()) Text(holidayError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
@@ -390,7 +412,8 @@ class MainActivity : ComponentActivity() {
                                 if (active == null) Text("Füge zuerst eine Schule hinzu, um Favoriten anzulegen.")
                                 else {
                                     val availableNames = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
-                                    FavoriteSettings(active.displayName, favorites, type, selection, availableNames, favoriteNotice,
+                                    val classNames = (classCatalog?.classes?.keys.orEmpty() + if (type == PlanType.KLASSEN) availableNames else emptyList()).distinct().sorted()
+                                    FavoriteSettings(active.displayName, favorites, type, selection, availableNames, classNames, favoriteNotice,
                                         onAdd = { favoriteType, name ->
                                             val schoolId = active.id
                                             scope.launch {

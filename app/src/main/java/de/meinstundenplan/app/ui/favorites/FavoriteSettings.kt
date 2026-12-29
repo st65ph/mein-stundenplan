@@ -25,6 +25,7 @@ fun FavoriteSettings(
     currentType: PlanType,
     currentSelection: String,
     availableNames: List<String>,
+    classNames: List<String>,
     notice: String,
     onAdd: (PlanType, String) -> Unit,
     onRemove: (Favorite) -> Unit
@@ -69,11 +70,12 @@ fun FavoriteSettings(
                             }
                         }
                     }
-                    if (type == currentType && availableNames.isNotEmpty()) {
+                    val candidates = if (type == PlanType.KLASSEN) classNames else if (type == currentType) availableNames else emptyList()
+                    if (candidates.isNotEmpty()) {
                         Box {
-                            OutlinedButton(onClick = { nameMenu = true }) { Text("Aus geladenem Plan auswählen ▾") }
+                            OutlinedButton(onClick = { nameMenu = true }) { Text("Aus Liste auswählen ▾") }
                             DropdownMenu(expanded = nameMenu, onDismissRequest = { nameMenu = false }) {
-                                availableNames.forEach { candidate -> DropdownMenuItem(text = { Text(candidate) }, onClick = { name = candidate; nameMenu = false }) }
+                                candidates.forEach { candidate -> DropdownMenuItem(text = { Text(candidate) }, onClick = { name = candidate; nameMenu = false }) }
                             }
                         }
                     }

@@ -37,9 +37,25 @@ class PlanCache private constructor(context: Context) {
         if (expired.isNotEmpty()) prefs.edit().apply { expired.forEach { remove(it) } }.apply()
     }
 
+    private fun catalogKey(school: School) = "catalog:${school.id}:${school.serverSuffix}"
+
+    @Synchronized fun readCatalog(school: School): CachedXml? {
+        if (school.id in deletedSchools) return null
+        val direct = runCatching { prefs.getString(catalogKey(school), null) }.getOrNull()
+        val candidates = prefs.all.filterKeys { it.startsWith("${planCachePrefix(school.id)}${school.serverSuffix}:${PlanType.KLASSEN.name}:") }
+            .values.mapNotNull { it as? String }
+        fun decode(raw: String): CachedXml? = runCatching { JSONObject(raw).let { CachedXml(it.getString("xml"), it.getLong("savedAt")) } }.getOrNull()
+        return direct?.let(::decode) ?: candidates.mapNotNull(::decode).maxByOrNull { it.savedAt }
+    }
+
+    @Synchronized fun writeCatalog(school: School, xml: String) {
+        if (school.id in deletedSchools || xml.toByteArray(Charsets.UTF_8).size > 2_000_000) return
+        prefs.edit().putString(catalogKey(school), JSONObject().put("xml", xml).put("savedAt", System.currentTimeMillis()).toString()).apply()
+    }
+
     @Synchronized fun removeSchool(id: Long) {
         deletedSchools += id
-        prefs.edit().apply { prefs.all.keys.filter { it.startsWith(planCachePrefix(id)) }.forEach { remove(it) } }.apply()
+        prefs.edit().apply { prefs.all.keys.filter { it.startsWith(planCachePrefix(id)) || it.startsWith("catalog:$id:") }.forEach { remove(it) } }.apply()
     }
 
     companion object {

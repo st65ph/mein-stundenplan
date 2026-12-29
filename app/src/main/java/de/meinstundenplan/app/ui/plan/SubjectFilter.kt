@@ -10,6 +10,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.model.Lesson
+import de.meinstundenplan.app.data.model.TimetableDay
 import de.meinstundenplan.app.data.model.PlanType
 import de.meinstundenplan.app.data.model.isCancellationMarker
 import android.net.Uri
@@ -19,8 +20,13 @@ internal fun subjectFilterPreferenceKey(schoolId: Long, type: PlanType, selectio
 
 // Empty subjects use a separate key; newly encountered subjects are visible by default.
 internal fun subjectKey(lesson: Lesson): String = lesson.subject?.trim().orEmpty()
-internal fun availableSubjects(days: List<WeekDayResult>, selected: String): Set<String> =
-    days.flatMap { it.plan?.classes?.get(selected)?.lessons.orEmpty() }.filterNot { isCancellationMarker(it.subject) }.map(::subjectKey).toSet()
+internal fun availableSubjects(days: List<WeekDayResult>, selected: String, catalog: TimetableDay? = null): Set<String> {
+    val plans = days.mapNotNull { it.plan } + listOfNotNull(catalog)
+    val classPlans = plans.mapNotNull { it.classes[selected] }
+    val lessonSubjects = classPlans.flatMap { it.lessons }.filterNot { isCancellationMarker(it.subject) }.map(::subjectKey)
+    val courseSubjects = classPlans.flatMap { it.courses }.mapNotNull { it.subject?.trim()?.takeIf { name -> name.isNotEmpty() && !isCancellationMarker(name) } }
+    return (lessonSubjects + courseSubjects).toSet()
+}
 
 internal fun filterSubjects(days: List<WeekDayResult>, selected: String, hidden: Set<String>): List<WeekDayResult> =
     days.map { day ->
@@ -39,7 +45,7 @@ fun SubjectFilterDialog(subjects: Set<String>, hidden: Set<String>, onChange: (S
         text = {
             Column {
                 Text("Auswahl gilt für diesen Plan. Neue Fächer werden zunächst angezeigt.", style = MaterialTheme.typography.bodySmall)
-                if (all.isEmpty()) Text("Für diese Woche sind keine Fächer verfügbar.")
+                if (all.isEmpty()) Text("Für diese Auswahl sind keine Fächer verfügbar.")
                 LazyColumn(Modifier.heightIn(max = 360.dp)) {
                     items(all, key = { it }) { subject ->
                         val checked = subject !in hidden

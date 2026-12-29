@@ -1,0 +1,22 @@
+package de.meinstundenplan.app
+
+import de.meinstundenplan.app.data.model.PlanType
+import org.junit.Assert.*
+import org.junit.Test
+import org.kxml2.io.KXmlParser
+import java.time.LocalDate
+
+class CatalogParserTest {
+    @Test fun readsClassesAndCourseMetadataWithoutLessons() {
+        val xml = """<VpMobil><Kl><Kurz>10a</Kurz><Unterricht><Ue><UeNr UeLe="L1" UeGr="G" UeFa="Bio">123</UeNr></Ue></Unterricht></Kl><Kl><Kurz>10b</Kurz></Kl></VpMobil>"""
+        val result = PlanClient().parseXml(KXmlParser(), xml, LocalDate.of(2027, 1, 1), PlanType.KLASSEN)
+        assertEquals(setOf("10a", "10b"), result.classes.keys)
+        assertTrue(result.classes.getValue("10a").lessons.isEmpty())
+        val course = result.classes.getValue("10a").courses.single()
+        assertEquals("Bio", course.subject)
+        assertEquals("L1", course.teacher)
+        assertEquals("G", course.group)
+        assertEquals("123", course.number)
+        assertTrue(result.classes.getValue("10b").courses.isEmpty())
+    }
+}
