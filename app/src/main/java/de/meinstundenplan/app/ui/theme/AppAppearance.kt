@@ -1,6 +1,8 @@
 package de.meinstundenplan.app.ui.theme
 
 import android.content.Context
+import android.view.Window
+import androidx.core.view.WindowCompat
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -11,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.unit.dp
@@ -44,10 +47,11 @@ class AppearanceStore(context: Context) {
     }
 }
 
-private fun contentFor(color: Color): Color = if (color.luminance() > 0.179f) Color.Black else Color.White
+internal fun useDarkStatusIcons(color: Color): Boolean = color.luminance() > 0.179f
+private fun contentFor(color: Color): Color = if (useDarkStatusIcons(color)) Color.Black else Color.White
 
 @Composable
-fun AppAppearanceTheme(appearance: Appearance, content: @Composable () -> Unit) {
+fun AppAppearanceTheme(appearance: Appearance, window: Window, content: @Composable () -> Unit) {
     val dark = when (appearance.mode) {
         DisplayMode.SYSTEM -> isSystemInDarkTheme()
         DisplayMode.LIGHT -> false
@@ -102,6 +106,17 @@ fun AppAppearanceTheme(appearance: Appearance, content: @Composable () -> Unit) 
                 background = background, onBackground = contentFor(background),
                 surface = background, onSurface = contentFor(background),
                 surfaceVariant = variant, onSurfaceVariant = contentFor(variant))
+        }
+    }
+    // The window owns the status-bar area on the supported Android versions. Match it
+    // to the surface used by the toolbar and onboarding, not to the system theme.
+    val surface = colors.surface
+    SideEffect {
+        @Suppress("DEPRECATION")
+        window.statusBarColor = surface.toArgb()
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightStatusBars = useDarkStatusIcons(surface)
+        if (android.os.Build.VERSION.SDK_INT >= 29) {
+            window.isStatusBarContrastEnforced = false
         }
     }
     MaterialTheme(colorScheme = colors, content = content)
