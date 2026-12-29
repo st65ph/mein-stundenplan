@@ -1,5 +1,7 @@
 package de.meinstundenplan.app.data.holidays
 
+import android.content.Context
+import android.content.SharedPreferences
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -19,7 +21,7 @@ data class SchoolHoliday(val name: String, val start: LocalDate, val endExclusiv
     fun contains(day: LocalDate) = !day.isBefore(start) && day.isBefore(endExclusive)
 }
 
-data class HolidayLoadResult(val holidays: List<SchoolHoliday>, val unavailableYears: Set<Int>)
+data class HolidayLoadResult(val holidays: List<SchoolHoliday>, val unavailableYears: Set<Int>, val cachedYears: Set<Int> = emptySet())
 
 // schulferien-api.de documents start and end as German calendar dates; end is inclusive.
 // Its UTC-looking suffixes are placeholders and must not be converted to Berlin time.
@@ -42,25 +44,40 @@ internal suspend fun loadHolidayYears(years: Set<Int>, loadYear: suspend (Int) -
     return HolidayLoadResult(holidays.distinct(), unavailable)
 }
 
+internal fun parseHolidayResponse(raw: String): List<SchoolHoliday> {
+    val array = JSONArray(raw)
+    return (0 until array.length()).map { i ->
+        val item = array.getJSONObject(i)
+        holidayFromApi(item.optString("name_cp").ifBlank { item.getString("name") }, item.getString("start"), item.getString("end"))
+    }
+}
+
 object HolidayClient {
     private val client = OkHttpClient()
-    private val cache = java.util.concurrent.ConcurrentHashMap<Pair<String, Int>, List<SchoolHoliday>>()
+    @Volatile private var saved: SharedPreferences? = null
+    fun initialize(context: Context) { saved = context.applicationContext.getSharedPreferences("offline_holidays", Context.MODE_PRIVATE) }
     suspend fun load(state: String, years: Set<Int>): HolidayLoadResult = withContext(Dispatchers.IO) {
         require(state in germanStates)
-        loadHolidayYears(years) { year ->
-            cache[state to year] ?: run {
+        val cachedYears = mutableSetOf<Int>()
+        val result = loadHolidayYears(years) { year ->
+            val key = "$state:$year"
+            try {
                 val request = Request.Builder().url("https://schulferien-api.de/api/v2/$year/$state").build()
-                val result = client.newCall(request).execute().use { response ->
+                client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "Ferienserver: HTTP ${response.code}" }
-                    val array = JSONArray(response.body?.string() ?: error("Leere Ferienantwort"))
-                    (0 until array.length()).map { i ->
-                        val item = array.getJSONObject(i)
-                        holidayFromApi(item.optString("name_cp").ifBlank { item.getString("name") }, item.getString("start"), item.getString("end"))
-                    }
+                    val raw = response.body?.string() ?: error("Leere Ferienantwort")
+                    val parsed = parseHolidayResponse(raw)
+                    saved?.edit()?.putString(key, raw)?.apply()
+                    parsed
                 }
-                cache[state to year] = result
-                result
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                val raw = saved?.getString(key, null) ?: throw e
+                val parsed = parseHolidayResponse(raw)
+                cachedYears += year
+                parsed
             }
         }
+        result.copy(cachedYears = cachedYears)
     }
 }

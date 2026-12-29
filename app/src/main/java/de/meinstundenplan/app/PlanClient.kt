@@ -2,6 +2,7 @@ package de.meinstundenplan.app
 
 import android.util.Xml
 import de.meinstundenplan.app.data.model.*
+import de.meinstundenplan.app.data.cache.PlanCache
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -15,7 +16,11 @@ import java.time.format.DateTimeFormatter
 
 class PlanNotFoundException : Exception("Für diesen Tag wurde kein Plan gefunden.")
 
-class PlanClient {
+class PlanClient(private val cache: PlanCache? = null) {
+    suspend fun loadCached(school: School, type: PlanType, date: LocalDate): Pair<TimetableDay, Long>? = withContext(Dispatchers.IO) {
+        val cached = cache?.read(school, type, date) ?: return@withContext null
+        runCatching { parse(cached.xml, date, type) to cached.savedAt }.getOrNull()
+    }
     private val client = OkHttpClient.Builder().followRedirects(false).build()
     suspend fun load(school: School, password: String, type: PlanType, date: LocalDate): TimetableDay = withContext(Dispatchers.IO) {
         require(school.schoolNumber.matches(Regex("[0-9]{1,12}"))) { "Ungültige Schulnummer" }
@@ -37,7 +42,10 @@ class PlanClient {
             }
             if (!response.isSuccessful) error("Server antwortet mit HTTP ${response.code}.")
             val body = response.body ?: error("Leere Serverantwort")
-            parse(body.string(), date, type)
+            val xml = body.string()
+            val plan = parse(xml, date, type)
+            runCatching { cache?.write(school, type, date, xml) }
+            plan
         }
     }
     internal fun parse(xml: String, date: LocalDate, type: PlanType): TimetableDay {

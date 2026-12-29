@@ -61,10 +61,12 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(timeWidth).fillMaxHeight())
                     days.forEach { day ->
-                        Card(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 50.dp).padding(1.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                        val detail = cacheDetails(day) ?: day.error
+                        Card(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 50.dp).padding(1.dp).then(if (detail != null) Modifier.clickable { errorDetails = "${day.date}: $detail" } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                             Column(Modifier.padding(3.dp)) {
                                 Text(day.date.format(header), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                if (day.error != null) Text(if (day.error.startsWith("Kein Plan gefunden")) "Kein Plan" else "Fehler ⓘ", color = if (day.error.startsWith("Kein Plan gefunden")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.error, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (day.cachedAt != null) Text("Cache ⓘ", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                else if (day.error != null) Text(if (day.error.startsWith("Kein Plan gefunden")) "Kein Plan" else "Fehler ⓘ", color = if (day.error.startsWith("Kein Plan gefunden")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.error, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }

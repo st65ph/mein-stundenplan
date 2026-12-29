@@ -26,6 +26,12 @@ Unter **Einstellungen → Meine Schulen** lässt sich pro Schule ein Bundesland 
 
 Dort lässt sich auch **Lehrer und Räume aus Klassenplänen** einschalten. Die App verwendet dafür ausschließlich Klassenpläne, die mit dem vorhandenen Zugang abrufbar sind. Diese Ansichten können unvollständig oder mehrdeutig sein und sind kein Nachweis dafür, dass ein Lehrer oder Raum frei ist. Wenn die Option ausgeschaltet ist, versucht die App den direkten Abruf der jeweiligen Planart.
 
+### Offline-Nutzung
+
+Erfolgreich geladene Tagespläne werden verschlüsselt auf dem Gerät gespeichert (bis zu 60 Tage/Planarten pro Schule). Beim Öffnen zeigt die App vorhandene gespeicherte Pläne zunächst an und versucht anschließend, sie zu aktualisieren. Wenn das nicht gelingt, bleiben sie mit „Cache“ bzw. „Gespeichert“ gekennzeichnet; durch Antippen des Tages sieht man den Speicherzeitpunkt und gegebenenfalls den Abruffehler. Die Daten können veraltet sein und sind kein Ersatz für einen aktuellen Plan. Pläne, die noch nie geladen wurden, sind offline nicht verfügbar. Beim Löschen einer Schule werden ihre gespeicherten Pläne entfernt. Zugangsdaten werden nicht im Plan-Cache gespeichert.
+
+Die automatische Prüfung aktualisiert bei aktiviertem Intervall im Hintergrund die Klassenpläne der nächsten fünf Schultage; Android kann Hintergrundläufe verzögern. Erfolgreich geladene Ferientermine werden ebenfalls gespeichert und bei Ausfall des Feriendienstes mit einem Hinweis angezeigt.
+
 ### Automatische Planprüfung und Benachrichtigungen
 
 In den Einstellungen kann die automatische Prüfung eingeschaltet und das Intervall auf 5, 10, 15, 30 oder 60 Minuten gesetzt werden. Bei geöffneter App wird ungefähr im gewählten Intervall geprüft und die sichtbare Woche neu geladen. Im Hintergrund plant Android die Prüfung frühestens alle 15 Minuten; Energiesparen, Netzwerk und Systembedingungen können sie deutlich verzögern oder verhindern. Die Prüfung erfordert Internet und berücksichtigt die nächsten fünf Wochentage (Montag bis Freitag) für alle eingerichteten Schulen. Sie vergleicht ausschließlich abrufbare Klassenpläne; Lehrer-/Raumansichten und Fächerfilter werden dabei nicht gesondert überwacht. Die erste erfolgreiche Prüfung je Tag legt nur den Ausgangsstand fest. Abruffehler bleiben unbenachrichtigt; später neu veröffentlichte oder entfernte Pläne werden erkannt, sofern zuvor ein 404 bzw. Plan als Ausgangsstand vorlag. Benachrichtigungen müssen in Android erlaubt sein. Für den Vergleich speichert die App Planstände verschlüsselt auf dem Gerät und entfernt sie beim Ausschalten der Prüfung. Die Benachrichtigung kann Schule, Klasse, Fach, Lehrerkürzel, Raum und Änderungstexte enthalten; auf dem Sperrbildschirm werden Details als privat markiert, die tatsächliche Anzeige hängt von den Android-Einstellungen ab. Je Schule berücksichtigt die Benachrichtigung gespeicherte Favoriten und die jeweils ausgeblendeten Fächer. Lehrer- und Raumfavoriten werden aus den verfügbaren Klassenplänen ermittelt und können unvollständig sein. Ohne Favoriten für eine Schule meldet die App Änderungen an deren Klassenplänen nur allgemein, ohne Details. Bei mehreren parallelen Stunden wird gegebenenfalls nur eine allgemeine Änderung gemeldet. Nach einem Update von der früheren Hash-Version wird zunächst ein neuer Ausgangsstand erstellt. Es handelt sich nicht um serverseitiges Push und die Erkennung ist nicht garantiert.
@@ -33,7 +39,7 @@ In den Einstellungen kann die automatische Prüfung eingeschaltet und das Interv
 ## Bekannte Einschränkungen
 
 - Direkter Indiware-Server und automatischer Server-Fallback sind noch nicht umgesetzt.
-- Konfigurierbare Schultage, Filter nach einzelnen Kursen, Offline-Cache, echte serverseitige Push-Benachrichtigungen und automatische App-Updateprüfung fehlen. Die Update-Seite verlinkt auf GitHub Releases.
+- Konfigurierbare Schultage, Filter nach einzelnen Kursen, echte serverseitige Push-Benachrichtigungen und automatische App-Updateprüfung fehlen. Die Update-Seite verlinkt auf GitHub Releases.
 - Ein gemeldeter Fehler beim Abruf von Lehrer- und Raumplänen ist noch nicht abschließend diagnostiziert.
 - Die Zusatzserver-Adressen stammen aus der öffentlichen [VpMobile24-Home-Assistant-Integration](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/blob/main/custom_components/vpmobile24/const.py). Die Verfügbarkeit kann sich ändern.
 
