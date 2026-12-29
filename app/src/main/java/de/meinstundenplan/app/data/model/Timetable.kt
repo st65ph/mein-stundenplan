@@ -10,6 +10,8 @@ import java.time.LocalTime
 
 enum class PlanType { KLASSEN, LEHRER, RAEUME }
 
+fun isCancellationMarker(subject: String?): Boolean = subject?.filterNot { it.isWhitespace() } == "---"
+
 data class TimetableDay(
     val date: LocalDate,
     val timestamp: String? = null,       // z. B. "31.08.2026, 16:54"
@@ -56,6 +58,7 @@ data class Lesson(
     val info: String? = null,            // If
     val isCancelled: Boolean = false     // abgeleitet aus info / subject
 ) {
+    val displaySubject: String get() = if (isCancellationMarker(subject)) "Ausfall" else subject?.takeIf { it.isNotBlank() } ?: "–"
     val isChanged: Boolean get() = subjectChanged || teacherChanged || roomChanged
     val timeRange: String
         get() = if (startTime != null && endTime != null) "$startTime – $endTime" else ""

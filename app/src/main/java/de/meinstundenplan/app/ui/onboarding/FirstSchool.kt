@@ -1,12 +1,18 @@
 package de.meinstundenplan.app.ui.onboarding
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
+import de.meinstundenplan.app.R
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -24,7 +30,10 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
     var userMenu by remember { mutableStateOf(false) }; var serverMenu by remember { mutableStateOf(false) }; var stateMenu by remember { mutableStateOf(false) }
     Scaffold { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Willkommen bei Mein Stundenplan", style = MaterialTheme.typography.headlineMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Image(painterResource(R.drawable.ic_logo), contentDescription = "Mein Stundenplan", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(20)))
+                Text("Herzlich willkommen", style = MaterialTheme.typography.headlineMedium)
+            }
             Text("Richte zuerst deine Schule ein. Weitere Schulen kannst du später in den Einstellungen hinzufügen. Alle Einstellungen lassen sich später ändern.")
             OutlinedTextField(name, { name = it }, label = { Text("Schulname (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(number, { number = it }, label = { Text("Schulnummer") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))

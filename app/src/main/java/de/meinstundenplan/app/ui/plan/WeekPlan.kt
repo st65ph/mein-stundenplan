@@ -19,7 +19,12 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.TemporalAdjusters
 import java.util.Locale
 
-data class WeekDayResult(val date: LocalDate, val plan: TimetableDay? = null, val error: String? = null)
+data class WeekDayResult(val date: LocalDate, val plan: TimetableDay? = null, val error: String? = null, val cachedAt: Long? = null)
+
+internal fun cacheDetails(day: WeekDayResult): String? = day.cachedAt?.let { timestamp ->
+    val stamp = java.time.Instant.ofEpochMilli(timestamp).atZone(java.time.ZoneId.systemDefault()).format(DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+    "Gespeicherter Plan vom $stamp Uhr. Er kann veraltet sein." + (day.error?.let { " Aktueller Abruf: $it" } ?: " Aktueller Plan wird geladen.")
+}
 
 internal fun schoolWeek(date: LocalDate): List<LocalDate> {
     val monday = date.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY))
@@ -44,10 +49,12 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
             Row {
                 Box(Modifier.width(timeWidth).height(98.dp))
                 days.forEach { day ->
-                    Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier)) {
+                    val detail = cacheDetails(day) ?: day.error
+                    Card(Modifier.width(columnWidth).height(98.dp).padding(2.dp).then(if (detail != null) Modifier.clickable { errorDetails = "${day.date}: $detail" } else Modifier)) {
                         Column(Modifier.padding(6.dp)) {
                             Text(day.date.format(header), style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
-                            if (day.error != null) Text(day.error, style = MaterialTheme.typography.labelSmall, maxLines = 2, color = MaterialTheme.colorScheme.error)
+                            if (day.cachedAt != null) Text("Gespeichert ⓘ", style = MaterialTheme.typography.labelSmall, maxLines = 2)
+                            else if (day.error != null) Text(day.error, style = MaterialTheme.typography.labelSmall, maxLines = 2, color = MaterialTheme.colorScheme.error)
                             else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", style = MaterialTheme.typography.labelSmall)
                         }
                     }
@@ -71,7 +78,7 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
                                 lessons.forEach { lesson ->
                                     Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(7.dp)) {
-                                            Text(lesson.subject?.takeIf { it.isNotBlank() } ?: "–", fontWeight = FontWeight.Bold)
+                                            Text(lesson.displaySubject, fontWeight = FontWeight.Bold)
                                             lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                             lesson.room?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }
                                             lesson.info?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.labelSmall) }

@@ -15,6 +15,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.meinstundenplan.app.data.model.Lesson
+import de.meinstundenplan.app.data.model.isCancellationMarker
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
 import java.time.format.DateTimeFormatter
 import java.util.Locale
@@ -31,7 +32,7 @@ private fun LessonDetails(lesson: Lesson, onClose: () -> Unit) {
         title = { Text("${lesson.period}. Stunde") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Fach: ${lesson.subject?.takeIf { it.isNotBlank() } ?: "–"}")
+                Text(if (isCancellationMarker(lesson.subject)) "Ausfall" else "Fach: ${lesson.displaySubject}")
                 if (lesson.timeRange.isNotEmpty()) Text("Zeit: ${lesson.timeRange}")
                 lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text("Lehrer: $it") }
                 lesson.room?.takeIf { it.isNotBlank() }?.let { Text("Raum: $it") }
@@ -60,10 +61,12 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
                 Row(Modifier.height(IntrinsicSize.Min)) {
                     Box(Modifier.width(timeWidth).fillMaxHeight())
                     days.forEach { day ->
-                        Card(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 50.dp).padding(1.dp).then(if (day.error != null) Modifier.clickable { errorDetails = "${day.date}: ${day.error}" } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
+                        val detail = cacheDetails(day) ?: day.error
+                        Card(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 50.dp).padding(1.dp).then(if (detail != null) Modifier.clickable { errorDetails = "${day.date}: $detail" } else Modifier), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.tertiaryContainer)) {
                             Column(Modifier.padding(3.dp)) {
                                 Text(day.date.format(header), fontSize = 11.sp, lineHeight = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                if (day.error != null) Text(if (day.error.startsWith("Kein Plan gefunden")) "Kein Plan" else "Fehler ⓘ", color = if (day.error.startsWith("Kein Plan gefunden")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.error, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (day.cachedAt != null) Text("Cache ⓘ", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                else if (day.error != null) Text(if (day.error.startsWith("Kein Plan gefunden")) "Kein Plan" else "Fehler ⓘ", color = if (day.error.startsWith("Kein Plan gefunden")) MaterialTheme.colorScheme.onTertiaryContainer else MaterialTheme.colorScheme.error, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 else if (day.plan != null && selected.isNotEmpty() && selected !in day.plan.classes) Text("Kein Eintrag", fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
@@ -87,7 +90,7 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
                                     lessons.forEach { lesson ->
                                         Card(modifier = Modifier.fillMaxWidth().clickable { details = lesson }, colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
                                             Column(Modifier.padding(horizontal = 3.dp, vertical = 2.dp)) {
-                                                Text(lesson.subject?.takeIf { it.isNotBlank() } ?: "–", fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(lesson.displaySubject, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                                 lesson.room?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                                                 if (!lesson.info.isNullOrBlank()) Text("ⓘ", fontSize = 10.sp, lineHeight = 12.sp)

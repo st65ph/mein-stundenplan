@@ -33,6 +33,7 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.local.AppDatabase
+import de.meinstundenplan.app.data.cache.PlanCache
 import de.meinstundenplan.app.data.selection.PlanSelection
 import de.meinstundenplan.app.data.selection.PlanSelectionStore
 import de.meinstundenplan.app.data.selection.SharedSelectionStorage
@@ -54,8 +55,7 @@ import de.meinstundenplan.app.ui.plan.SchoolOptions
 import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
-import de.meinstundenplan.app.ui.onboarding.FirstSchool
-import de.meinstundenplan.app.ui.onboarding.WelcomeScreen
+import de.meinstundenplan.app.ui.onboarding.FirstSchoolIntro
 import de.meinstundenplan.app.sync.*
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -75,6 +75,8 @@ class MainActivity : ComponentActivity() {
         val database = AppDatabase.getInstance(this)
         val dao = database.schoolDao()
         val favoriteDao = database.favoriteDao()
+        val planCache = PlanCache.get(this)
+        HolidayClient.initialize(this)
         val secret = androidx.security.crypto.EncryptedSharedPreferences.create(this, "credentials", androidx.security.crypto.MasterKey.Builder(this).setKeyScheme(androidx.security.crypto.MasterKey.KeyScheme.AES256_GCM).build(), androidx.security.crypto.EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV, androidx.security.crypto.EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM)
         val appearanceStore = AppearanceStore(this)
         val planPreferences = getSharedPreferences("plan_display", MODE_PRIVATE)
@@ -95,10 +97,8 @@ class MainActivity : ComponentActivity() {
                 }
                 if (loadedSchools == null) {
                     Box(Modifier.fillMaxSize()) { CircularProgressIndicator() }
-                } else if ((schools.isEmpty() || addingFirst) && !started) {
-                    WelcomeScreen(onStart = { started = true })
                 } else if (schools.isEmpty() || addingFirst) {
-                    FirstSchool { name, number, username, password, server, state, derived ->
+                    FirstSchoolIntro(animate = !started, onAnimationComplete = { started = true }) { name, number, username, password, server, state, derived ->
                         addingFirst = true
                         var id: Long? = null
                         try {
@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }
                 var showSubjectFilter by remember { mutableStateOf(false) }
+                var showClassInput by remember { mutableStateOf(false) }
                 var refreshGeneration by remember { mutableIntStateOf(0) }
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 var loading by remember { mutableStateOf(false) }
@@ -163,7 +164,10 @@ class MainActivity : ComponentActivity() {
                         try {
                             val result = HolidayClient.load(holidayState, years)
                             holidays = result.holidays
-                            if (result.unavailableYears.isNotEmpty()) holidayError = "Ferientermine für ${result.unavailableYears.sorted().joinToString(", ")} konnten nicht geladen werden."
+                            val messages = mutableListOf<String>()
+                            if (result.cachedYears.isNotEmpty()) messages += "Gespeicherte Ferientermine für ${result.cachedYears.sorted().joinToString(", ")} (möglicherweise veraltet)."
+                            if (result.unavailableYears.isNotEmpty()) messages += "Ferientermine für ${result.unavailableYears.sorted().joinToString(", ")} konnten nicht geladen werden."
+                            holidayError = messages.joinToString(" ")
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { holidayError = "Ferientermine konnten nicht geladen werden." }
                     }
@@ -174,21 +178,27 @@ class MainActivity : ComponentActivity() {
                     weekDays = emptyList()
                     if (active != null) {
                         loading = true
-                        val client = PlanClient()
+                        val client = PlanClient(planCache)
                         val passwordForSchool = secret.getString(active.id.toString(), "") ?: ""
-                        suspend fun loadDay(day: LocalDate): TimetableDay {
-                            val derived = derivedEnabled && type != PlanType.KLASSEN
-                            val loaded = client.load(active, passwordForSchool, if (derived) PlanType.KLASSEN else type, day)
-                            return if (derived) derivePlan(loaded, type) else loaded
+                        val derived = derivedEnabled && type != PlanType.KLASSEN
+                        val sourceType = if (derived) PlanType.KLASSEN else type
+                        fun displayed(loaded: TimetableDay) = if (derived) derivePlan(loaded, type) else loaded
+                        val days = schoolWeek(date)
+                        val cached = coroutineScope {
+                            days.map { day -> async {
+                                val saved = client.loadCached(active, sourceType, day)
+                                if (saved != null) WeekDayResult(day, plan = displayed(saved.first), cachedAt = saved.second)
+                                else WeekDayResult(day)
+                            } }.awaitAll()
                         }
+                        weekDays = cached
                         weekDays = coroutineScope {
-                            schoolWeek(date).map { day ->
-                                async {
-                                    try { WeekDayResult(day, plan = loadDay(day)) }
-                                    catch (e: CancellationException) { throw e }
-                                    catch (e: Exception) { WeekDayResult(day, error = planError(e)) }
-                                }
-                            }.awaitAll()
+                            days.mapIndexed { index, day -> async {
+                                try {
+                                    WeekDayResult(day, plan = displayed(client.load(active, passwordForSchool, sourceType, day)))
+                                } catch (e: CancellationException) { throw e }
+                                catch (e: Exception) { cached[index].copy(error = planError(e)) }
+                            } }.awaitAll()
                         }
                         val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
                         if (selectedPlan.type == type && selectedPlan.name.isEmpty() && names.isNotEmpty()) selectPlan(PlanSelection(type, names.first()))
@@ -239,6 +249,13 @@ class MainActivity : ComponentActivity() {
                                 val filterKey = subjectFilterPreferenceKey(active?.id ?: 0L, type, selection)
                                 val hiddenSubjects = remember(filterKey, subjectFilterVersion) { planPreferences.getStringSet(filterKey, emptySet())?.toSet() ?: emptySet() }
                                 val visibleDays = remember(weekDays, selection, hiddenSubjects) { filterSubjects(weekDays, selection, hiddenSubjects) }
+                                if (showClassInput) {
+                                    var className by remember(active?.id) { mutableStateOf(if (type == PlanType.KLASSEN) selection else "") }
+                                    AlertDialog(onDismissRequest = { showClassInput = false }, title = { Text("Klasse eingeben") },
+                                        text = { Column { Text("Gib die Klassenbezeichnung genau wie im Schulplan ein."); OutlinedTextField(className, { className = it }, label = { Text("Klasse") }, singleLine = true) } },
+                                        confirmButton = { TextButton(enabled = className.isNotBlank(), onClick = { selectPlan(PlanSelection(PlanType.KLASSEN, className.trim())); showClassInput = false }) { Text("Übernehmen") } },
+                                        dismissButton = { TextButton(onClick = { showClassInput = false }) { Text("Abbrechen") } })
+                                }
                                 if (showSubjectFilter) SubjectFilterDialog(availableSubjects(weekDays, selection), hiddenSubjects,
                                     onChange = { planPreferences.edit().putStringSet(filterKey, it.toSet()).apply(); subjectFilterVersion++ },
                                     onDismiss = { showSubjectFilter = false })
@@ -251,7 +268,8 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onManageFavorites = { favoriteNotice = ""; page = 4 },
                                         onSubjects = { showSubjectFilter = true },
-                                        onRefresh = { refreshGeneration++ })
+                                        onRefresh = { refreshGeneration++ },
+                                        onEnterClass = { showClassInput = true })
                                 } else {
                                     if (favorites.isNotEmpty()) {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,12 +292,13 @@ class MainActivity : ComponentActivity() {
                                         Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)
                                         OutlinedButton(onClick = { date = date.plusWeeks(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("›") }
                                     }
-                                    if (names.isNotEmpty()) {
+                                    if (names.isNotEmpty() || type == PlanType.KLASSEN) {
                                         var expanded by remember { mutableStateOf(false) }
                                         Box {
                                             OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
                                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                                 names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selectPlan(PlanSelection(type, key)); expanded = false }) }
+                                                if (type == PlanType.KLASSEN) DropdownMenuItem(text = { Text("Klasse manuell eingeben") }, onClick = { expanded = false; showClassInput = true })
                                             }
                                         }
                                     }
@@ -316,7 +335,7 @@ class MainActivity : ComponentActivity() {
                                                         onDerived = { planPreferences.edit().putBoolean("derived_${school.id}", it).apply(); schoolOptionsVersion++ }
                                                     )
                                                 }
-                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planPreferences.edit().apply {
+                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planCache.removeSchool(school.id); planPreferences.edit().apply {
                                                     remove("holiday_state_${school.id}"); remove("derived_${school.id}")
                                                     planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") }.forEach { remove(it) }
                                                 }.apply() } }) { Text("Löschen") }

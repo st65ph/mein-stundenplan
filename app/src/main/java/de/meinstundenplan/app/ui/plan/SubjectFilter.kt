@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.model.Lesson
 import de.meinstundenplan.app.data.model.PlanType
+import de.meinstundenplan.app.data.model.isCancellationMarker
 import android.net.Uri
 
 internal fun subjectFilterPreferenceKey(schoolId: Long, type: PlanType, selection: String): String =
@@ -19,19 +20,19 @@ internal fun subjectFilterPreferenceKey(schoolId: Long, type: PlanType, selectio
 // Empty subjects use a separate key; newly encountered subjects are visible by default.
 internal fun subjectKey(lesson: Lesson): String = lesson.subject?.trim().orEmpty()
 internal fun availableSubjects(days: List<WeekDayResult>, selected: String): Set<String> =
-    days.flatMap { it.plan?.classes?.get(selected)?.lessons.orEmpty() }.map(::subjectKey).toSet()
+    days.flatMap { it.plan?.classes?.get(selected)?.lessons.orEmpty() }.filterNot { isCancellationMarker(it.subject) }.map(::subjectKey).toSet()
 
 internal fun filterSubjects(days: List<WeekDayResult>, selected: String, hidden: Set<String>): List<WeekDayResult> =
     days.map { day ->
         val plan = day.plan
         val selectedPlan = plan?.classes?.get(selected)
         if (plan == null || selectedPlan == null) day
-        else day.copy(plan = plan.copy(classes = plan.classes + (selected to selectedPlan.copy(lessons = selectedPlan.lessons.filter { subjectKey(it) !in hidden }))))
+        else day.copy(plan = plan.copy(classes = plan.classes + (selected to selectedPlan.copy(lessons = selectedPlan.lessons.filter { isCancellationMarker(it.subject) || subjectKey(it) !in hidden }))))
     }
 
 @Composable
 fun SubjectFilterDialog(subjects: Set<String>, hidden: Set<String>, onChange: (Set<String>) -> Unit, onDismiss: () -> Unit) {
-    val all = (subjects + hidden).sortedWith(compareBy<String> { it.isNotEmpty() }.thenBy { it.lowercase() })
+    val all = (subjects + hidden).filterNot { isCancellationMarker(it) }.sortedWith(compareBy<String> { it.isNotEmpty() }.thenBy { it.lowercase() })
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Fächer auswählen") },

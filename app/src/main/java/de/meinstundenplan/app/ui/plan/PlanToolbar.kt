@@ -50,7 +50,7 @@ fun PlanDateHeader(date: LocalDate, onToday: () -> Unit, onPrevious: () -> Unit,
 fun PlanActionBar(
     type: PlanType, selection: String, names: List<String>, favorites: List<Favorite>, loading: Boolean,
     onType: (PlanType) -> Unit, onSelection: (String) -> Unit, onFavorite: (Favorite) -> Unit,
-    onManageFavorites: () -> Unit, onSubjects: () -> Unit, onRefresh: () -> Unit
+    onManageFavorites: () -> Unit, onSubjects: () -> Unit, onRefresh: () -> Unit, onEnterClass: () -> Unit
 ) {
     var typeMenu by remember { mutableStateOf(false) }
     var selectionMenu by remember { mutableStateOf(false) }
@@ -71,6 +71,7 @@ fun PlanActionBar(
                 DropdownMenu(expanded = selectionMenu, onDismissRequest = { selectionMenu = false }) {
                     if (names.isEmpty()) DropdownMenuItem(text = { Text("Kein Plan geladen") }, onClick = {}, enabled = false)
                     names.forEach { name -> DropdownMenuItem(text = { Text(name) }, onClick = { selectionMenu = false; onSelection(name) }) }
+                    if (type == PlanType.KLASSEN) DropdownMenuItem(text = { Text("Klasse manuell eingeben") }, onClick = { selectionMenu = false; onEnterClass() })
                 }
             }
             Box {

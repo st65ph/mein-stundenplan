@@ -23,4 +23,11 @@ class SubjectFilterTest {
         assertEquals(setOf("Ma", "En", ""), availableSubjects(days, "12c"))
         assertEquals(3, filterSubjects(days, "12c", setOf("Bio"))[0].plan!!.classes.getValue("12c").lessons.size)
     }
+    @Test fun cancellationMarkersAreNotSubjectsAndRemainVisible() {
+        val plan = TimetableDay(date, classes = mapOf("12c" to ClassPlan("12c", listOf(Lesson(1, subject = "- - -"), Lesson(2, subject = "---"), Lesson(3, subject = "Ma")))))
+        val week = listOf(WeekDayResult(date, plan))
+        assertEquals(setOf("Ma"), availableSubjects(week, "12c"))
+        val filtered = filterSubjects(week, "12c", setOf("---", "- - -", "Ma"))
+        assertEquals(listOf("Ausfall", "Ausfall"), filtered[0].plan!!.classes.getValue("12c").lessons.map { it.displaySubject })
+    }
 }

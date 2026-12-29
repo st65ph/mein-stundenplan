@@ -18,6 +18,7 @@ import de.meinstundenplan.app.MainActivity
 import de.meinstundenplan.app.PlanClient
 import de.meinstundenplan.app.PlanNotFoundException
 import de.meinstundenplan.app.data.local.AppDatabase
+import de.meinstundenplan.app.data.cache.PlanCache
 import de.meinstundenplan.app.data.model.PlanType
 import de.meinstundenplan.app.ui.plan.subjectFilterPreferenceKey
 import kotlinx.coroutines.CancellationException
@@ -63,7 +64,7 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
     val state = snapshotStore(context)
     // Earlier versions stored only hashes, which cannot reconstruct field-level changes.
     context.getSharedPreferences("plan_fingerprints", Context.MODE_PRIVATE).edit().clear().apply()
-    val client = PlanClient()
+    val client = PlanClient(PlanCache.get(context))
     val days = daysToCheck(LocalDate.now())
     val changes = mutableListOf<String>()
     val schools = db.schoolDao().getAll()

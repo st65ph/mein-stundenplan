@@ -2,6 +2,7 @@ package de.meinstundenplan.app.sync
 
 import de.meinstundenplan.app.data.model.TimetableDay
 import de.meinstundenplan.app.data.model.PlanType
+import de.meinstundenplan.app.data.model.isCancellationMarker
 
 internal data class LessonSnapshot(
     val period: Int, val start: String, val end: String, val subject: String, val teacher: String,
@@ -21,7 +22,7 @@ private fun describeSingle(old: LessonSnapshot, new: LessonSnapshot): String {
     fun field(label: String, before: String, after: String) {
         if (before != after) changes += "$label: ${before.ifBlank { "–" }} → ${after.ifBlank { "–" }}"
     }
-    field("Fach", old.subject, new.subject); field("Lehrer", old.teacher, new.teacher)
+    field("Fach", if (isCancellationMarker(old.subject)) "Ausfall" else old.subject, if (isCancellationMarker(new.subject)) "Ausfall" else new.subject); field("Lehrer", old.teacher, new.teacher)
     field("Raum", old.room, new.room); field("Beginn", old.start, new.start); field("Ende", old.end, new.end)
     field("Kurs", old.course, new.course); field("Info", old.info, new.info)
     if (old.cancelled != new.cancelled) changes += if (new.cancelled) "entfällt" else "Entfall aufgehoben"
@@ -59,7 +60,7 @@ private fun containsName(field: String, name: String): Boolean = field.split(';'
 internal fun filterForFavorites(plan: PlanSnapshot, filters: List<FavoriteFilter>): PlanSnapshot = PlanSnapshot(
     plan.classes.mapNotNull { (className, lessons) ->
         val matching = lessons.filter { lesson -> filters.any { favorite ->
-            lesson.subject.trim() !in favorite.hiddenSubjects && when (favorite.type) {
+            (isCancellationMarker(lesson.subject) || lesson.subject.trim() !in favorite.hiddenSubjects) && when (favorite.type) {
                 PlanType.KLASSEN -> className == favorite.name
                 PlanType.LEHRER -> containsName(lesson.teacher, favorite.name)
                 PlanType.RAEUME -> containsName(lesson.room, favorite.name)
