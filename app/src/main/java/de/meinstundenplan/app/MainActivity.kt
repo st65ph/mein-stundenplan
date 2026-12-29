@@ -1,6 +1,13 @@
 package de.meinstundenplan.app
 
 import android.os.Bundle
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
@@ -42,9 +49,12 @@ import de.meinstundenplan.app.ui.plan.SchoolOptions
 import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
+import de.meinstundenplan.app.ui.onboarding.FirstSchool
+import de.meinstundenplan.app.sync.*
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -67,7 +77,25 @@ class MainActivity : ComponentActivity() {
             var compact by remember { mutableStateOf(planPreferences.getBoolean("compact", true)) }
             var appearance by remember { mutableStateOf(appearanceStore.load()) }
             AppAppearanceTheme(appearance) {
-                val schools by dao.observeAll().collectAsState(initial = emptyList())
+                val loadedSchools by dao.observeAll().collectAsState(initial = null)
+                val schools = loadedSchools ?: emptyList()
+                var addingFirst by remember { mutableStateOf(false) }
+                if (loadedSchools == null) {
+                    Box(Modifier.fillMaxSize()) { CircularProgressIndicator() }
+                } else if (schools.isEmpty() || addingFirst) {
+                    FirstSchool { name, number, username, password, server, state, derived ->
+                        addingFirst = true
+                        var id: Long? = null
+                        try {
+                            id = dao.insert(School(name = name, schoolNumber = number, username = username, serverSuffix = server, isActive = true))
+                            check(secret.edit().putString(id.toString(), password).commit())
+                            planPreferences.edit().putString("holiday_state_$id", state).putBoolean("derived_$id", derived).apply()
+                        } catch (e: Exception) {
+                            id?.let { dao.deleteById(it); secret.edit().remove(it.toString()).apply() }
+                            throw e
+                        } finally { addingFirst = false }
+                    }
+                } else {
                 val allFavorites by favoriteDao.observeAll().collectAsState(initial = emptyList())
                 var favoriteNotice by remember { mutableStateOf("") }
                 var page by remember { mutableStateOf(0) } // 0: Plan, 1: Einstellungen, 2: Updates, 3: Design
@@ -82,6 +110,19 @@ class MainActivity : ComponentActivity() {
                 var subjectFilterVersion by remember { mutableIntStateOf(0) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val scope = rememberCoroutineScope()
+                var automatic by remember { mutableStateOf(syncEnabled(this@MainActivity)) }
+                var interval by remember { mutableIntStateOf(syncInterval(this@MainActivity)) }
+                val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                val lifecycleOwner = LocalLifecycleOwner.current
+                LaunchedEffect(automatic, interval, lifecycleOwner) {
+                    if (automatic) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                        while (true) {
+                            try { checkForChanges(this@MainActivity) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+                            refreshGeneration++
+                            delay(interval * 60_000L)
+                        }
+                    }
+                }
                 val holidayState = remember(active?.id, schoolOptionsVersion) { active?.let { planPreferences.getString("holiday_state_${it.id}", "") } ?: "" }
                 val derivedEnabled = remember(active?.id, schoolOptionsVersion) { active?.let { planPreferences.getBoolean("derived_${it.id}", false) } ?: false }
                 var holidays by remember { mutableStateOf<List<SchoolHoliday>>(emptyList()) }
@@ -259,6 +300,37 @@ class MainActivity : ComponentActivity() {
                                             Switch(checked = compact, onCheckedChange = { compact = it; planPreferences.edit().putBoolean("compact", it).apply() })
                                         }
                                     }
+                                    item {
+                                        HorizontalDivider()
+                                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                            Column(Modifier.weight(1f)) {
+                                                Text("Automatisch aktualisieren und benachrichtigen")
+                                                Text("Prüft die nächsten fünf Schultage aller Schulen auf Änderungen. Erste erfolgreiche Abfrage dient als Ausgangsstand.", style = MaterialTheme.typography.bodySmall)
+                                            }
+                                            Switch(checked = automatic, onCheckedChange = { enabled ->
+                                                automatic = enabled
+                                                syncPreferences(this@MainActivity).edit().putBoolean("enabled", enabled).apply()
+                                                schedulePlanChecks(this@MainActivity)
+                                                if (!enabled) getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply()
+                                                if (enabled && Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                            })
+                                        }
+                                        if (automatic) {
+                                            var intervalMenu by remember { mutableStateOf(false) }
+                                            Box {
+                                                OutlinedButton(onClick = { intervalMenu = true }) { Text("Intervall: $interval Minuten ▾") }
+                                                DropdownMenu(expanded = intervalMenu, onDismissRequest = { intervalMenu = false }) {
+                                                    listOf(5, 10, 15, 30, 60).forEach { minutes -> DropdownMenuItem(text = { Text("$minutes Minuten") }, onClick = {
+                                                        interval = minutes; intervalMenu = false
+                                                        syncPreferences(this@MainActivity).edit().putInt("minutes", minutes).apply()
+                                                        schedulePlanChecks(this@MainActivity)
+                                                    }) }
+                                                }
+                                            }
+                                            Text("Im Vordergrund nach Intervall; im Hintergrund frühestens alle 15 Minuten, eventuell später. Benachrichtigungen benötigen die Android-Berechtigung.", style = MaterialTheme.typography.bodySmall)
+                                            if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Benachrichtigungen erlauben") }
+                                        }
+                                    }
                                     item { TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
                                     item { TextButton(onClick = { page = 3 }) { Text("App-Design") } }
                                     item { TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
@@ -308,6 +380,7 @@ class MainActivity : ComponentActivity() {
                     OutlinedTextField(password, { password = it }, label = { Text("Passwort") }, visualTransformation = PasswordVisualTransformation(), singleLine = true)
                     ServerSelector(serverSuffix) { serverSuffix = it }
                 } }, confirmButton = { TextButton(enabled = number.matches(Regex("[0-9]{1,12}")) && username.isNotBlank() && password.isNotBlank(), onClick = { scope.launch { val id = dao.insert(School(name = schoolName, schoolNumber = number, username = username, serverSuffix = serverSuffix, isActive = schools.isEmpty())); secret.edit().putString(id.toString(), password).apply(); password = ""; number = ""; schoolName = ""; serverSuffix = 0; add = false } }) { Text("Speichern") } }, dismissButton = { TextButton(onClick = { add = false; password = "" }) { Text("Abbrechen") } })
+                }
             }
         }
     }
