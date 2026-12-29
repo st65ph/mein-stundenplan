@@ -14,6 +14,7 @@ Android benötigt für die Installation möglicherweise die Freigabe für Apps a
 - Wochenansicht für Montag bis Freitag, mit kompakter Darstellung, wählbaren Designs und Hervorhebung gekennzeichneter Änderungen.
 - Fächer pro Schule und ausgewähltem Plan ein- und ausblenden; neu auftauchende Fächer sind zunächst sichtbar.
 - Bis zu fünf Favoriten pro Schule.
+- Optionale automatische Prüfung und lokale Android-Benachrichtigung bei erkannten Änderungen.
 - Schulferien optional pro Schule und Bundesland anzeigen.
 - Lehrer- und Raumansichten optional aus verfügbaren Klassenplänen ableiten.
 
@@ -25,10 +26,14 @@ Unter **Einstellungen → Meine Schulen** lässt sich pro Schule ein Bundesland 
 
 Dort lässt sich auch **Lehrer und Räume aus Klassenplänen** einschalten. Die App verwendet dafür ausschließlich Klassenpläne, die mit dem vorhandenen Zugang abrufbar sind. Diese Ansichten können unvollständig oder mehrdeutig sein und sind kein Nachweis dafür, dass ein Lehrer oder Raum frei ist. Wenn die Option ausgeschaltet ist, versucht die App den direkten Abruf der jeweiligen Planart.
 
+### Automatische Planprüfung und Benachrichtigungen
+
+In den Einstellungen kann die automatische Prüfung eingeschaltet und das Intervall auf 5, 10, 15, 30 oder 60 Minuten gesetzt werden. Bei geöffneter App wird ungefähr im gewählten Intervall geprüft und die sichtbare Woche neu geladen. Im Hintergrund plant Android die Prüfung frühestens alle 15 Minuten; Energiesparen, Netzwerk und Systembedingungen können sie deutlich verzögern oder verhindern. Die Prüfung erfordert Internet und berücksichtigt die nächsten fünf Wochentage (Montag bis Freitag) für alle eingerichteten Schulen. Sie vergleicht ausschließlich abrufbare Klassenpläne; Lehrer-/Raumansichten und Fächerfilter werden dabei nicht gesondert überwacht. Die erste erfolgreiche Prüfung je Tag legt nur den Ausgangsstand fest. Abruffehler bleiben unbenachrichtigt; später neu veröffentlichte oder entfernte Pläne werden erkannt, sofern zuvor ein 404 bzw. Plan als Ausgangsstand vorlag. Benachrichtigungen müssen in Android erlaubt sein. Es handelt sich nicht um serverseitiges Push und die Erkennung ist nicht garantiert.
+
 ## Bekannte Einschränkungen
 
 - Direkter Indiware-Server und automatischer Server-Fallback sind noch nicht umgesetzt.
-- Konfigurierbare Schultage, Filter nach einzelnen Kursen, Offline-Cache, Push-Benachrichtigungen und automatische Updateprüfung fehlen. Die Update-Seite verlinkt auf GitHub Releases.
+- Konfigurierbare Schultage, Filter nach einzelnen Kursen, Offline-Cache, echte serverseitige Push-Benachrichtigungen und automatische App-Updateprüfung fehlen. Die Update-Seite verlinkt auf GitHub Releases.
 - Ein gemeldeter Fehler beim Abruf von Lehrer- und Raumplänen ist noch nicht abschließend diagnostiziert.
 - Die Zusatzserver-Adressen stammen aus der öffentlichen [VpMobile24-Home-Assistant-Integration](https://github.com/Maximilian-Andrew-Kluge/VpMobile24/blob/main/custom_components/vpmobile24/const.py). Die Verfügbarkeit kann sich ändern.
 
