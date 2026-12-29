@@ -1,6 +1,7 @@
 package de.meinstundenplan.app.sync
 
 import de.meinstundenplan.app.data.model.TimetableDay
+import de.meinstundenplan.app.data.model.PlanType
 
 internal data class LessonSnapshot(
     val period: Int, val start: String, val end: String, val subject: String, val teacher: String,
@@ -48,4 +49,27 @@ internal fun comparePlans(old: PlanSnapshot, new: PlanSnapshot): List<String> {
         if (before.isEmpty() && after.isEmpty() && (className in old.classes) != (className in new.classes)) changes += "$className: Plan geändert"
     }
     return changes
+}
+
+internal data class FavoriteFilter(val type: PlanType, val name: String, val hiddenSubjects: Set<String>)
+
+private fun containsName(field: String, name: String): Boolean = field.split(';', ',').any { it.trim() == name }
+
+/** Project both snapshots with the same filters, so changing settings never looks like a plan change. */
+internal fun filterForFavorites(plan: PlanSnapshot, filters: List<FavoriteFilter>): PlanSnapshot = PlanSnapshot(
+    plan.classes.mapNotNull { (className, lessons) ->
+        val matching = lessons.filter { lesson -> filters.any { favorite ->
+            lesson.subject.trim() !in favorite.hiddenSubjects && when (favorite.type) {
+                PlanType.KLASSEN -> className == favorite.name
+                PlanType.LEHRER -> containsName(lesson.teacher, favorite.name)
+                PlanType.RAEUME -> containsName(lesson.room, favorite.name)
+            }
+        } }
+        if (matching.isEmpty()) null else className to matching
+    }.toMap()
+)
+
+internal fun notificationChanges(old: PlanSnapshot, new: PlanSnapshot, filters: List<FavoriteFilter>): List<String> {
+    if (filters.isEmpty()) return if (comparePlans(old, new).isEmpty()) emptyList() else listOf("Es gibt eine Veränderung.")
+    return comparePlans(filterForFavorites(old, filters), filterForFavorites(new, filters))
 }

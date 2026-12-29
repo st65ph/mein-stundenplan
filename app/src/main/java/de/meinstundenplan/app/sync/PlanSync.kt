@@ -19,6 +19,7 @@ import de.meinstundenplan.app.PlanClient
 import de.meinstundenplan.app.PlanNotFoundException
 import de.meinstundenplan.app.data.local.AppDatabase
 import de.meinstundenplan.app.data.model.PlanType
+import de.meinstundenplan.app.ui.plan.subjectFilterPreferenceKey
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -66,7 +67,12 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
     val days = daysToCheck(LocalDate.now())
     val changes = mutableListOf<String>()
     val schools = db.schoolDao().getAll()
+    val displayPreferences = context.getSharedPreferences("plan_display", Context.MODE_PRIVATE)
     schools.forEach { school ->
+        val favorites = db.favoriteDao().forSchool(school.id).mapNotNull { favorite ->
+            val type = PlanType.entries.find { it.name == favorite.planType } ?: return@mapNotNull null
+            FavoriteFilter(type, favorite.name, displayPreferences.getStringSet(subjectFilterPreferenceKey(school.id, type, favorite.name), emptySet())?.toSet() ?: emptySet())
+        }
         val password = secret.getString(school.id.toString(), null) ?: return@forEach
         for (date in days) {
             try {
@@ -77,10 +83,16 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
                 val previous = state.getString(key, null)
                 val prefix = "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}"
                 when {
-                    previous == "missing" -> changes += "$prefix: Plan neu veröffentlicht"
+                    previous == "missing" -> {
+                        if (favorites.isEmpty()) changes += "Es gibt eine Veränderung."
+                        else if (filterForFavorites(current, favorites).classes.isNotEmpty()) changes += "$prefix: Plan neu veröffentlicht"
+                    }
                     previous != null -> {
                         val old = runCatching { decodeSnapshot(previous) }.getOrNull()
-                        if (old != null) changes += comparePlans(old, current).map { "$prefix · $it" }
+                        if (old != null) {
+                            val relevant = notificationChanges(old, current, favorites)
+                            changes += if (favorites.isEmpty()) relevant else relevant.map { "$prefix · $it" }
+                        }
                     }
                 }
                 state.edit().putString(key, encodeSnapshot(current)).apply()
@@ -89,7 +101,13 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
                 if (!syncEnabled(context)) return@withLock
                 val key = "${school.id}:${date}"
                 val previous = state.getString(key, null)
-                if (previous != null && previous != "missing") changes += "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}: Plan nicht mehr verfügbar"
+                if (previous != null && previous != "missing") {
+                    if (favorites.isEmpty()) changes += "Es gibt eine Veränderung."
+                    else {
+                        val old = runCatching { decodeSnapshot(previous) }.getOrNull()
+                        if (old != null && filterForFavorites(old, favorites).classes.isNotEmpty()) changes += "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}: Plan nicht mehr verfügbar"
+                    }
+                }
                 state.edit().putString(key, "missing").apply()
             }
             catch (_: Exception) { /* Keep the previous baseline on failure. */ }
@@ -98,7 +116,7 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
     // Bound storage to the current rolling window and configured schools.
     val activeKeys = schools.flatMap { school -> days.map { "${school.id}:$it" } }.toSet()
     state.edit().apply { state.all.keys.filter { it !in activeKeys }.forEach { remove(it) } }.apply()
-    if (changes.isNotEmpty() && syncEnabled(context)) notifyPlanChange(context, changes)
+    if (changes.isNotEmpty() && syncEnabled(context)) notifyPlanChange(context, changes.distinct())
 }
 
 private fun notifyPlanChange(context: Context, changes: List<String>) {
