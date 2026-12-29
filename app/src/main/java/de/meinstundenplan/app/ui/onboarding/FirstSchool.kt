@@ -25,7 +25,7 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
     Scaffold { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Willkommen bei Mein Stundenplan", style = MaterialTheme.typography.headlineMedium)
-            Text("Richte zuerst deine Schule ein. Alle Einstellungen kannst du später ändern.")
+            Text("Richte zuerst deine Schule ein. Weitere Schulen kannst du später in den Einstellungen hinzufügen. Alle Einstellungen lassen sich später ändern.")
             OutlinedTextField(name, { name = it }, label = { Text("Schulname (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(number, { number = it }, label = { Text("Schulnummer") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
             Box {
@@ -48,7 +48,7 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
                     germanStates.forEach { (code, title) -> DropdownMenuItem(text = { Text(title) }, onClick = { state = code; stateMenu = false }) }
                 }
             }
-            Text("Ferien: ferien-api.de erhält Bundesland und Jahr, nicht deine Zugangsdaten.", style = MaterialTheme.typography.bodySmall)
+            Text("Ferien: schulferien-api.de erhält Bundesland und Jahr, nicht deine Zugangsdaten.", style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Column(Modifier.weight(1f)) { Text("Lehrer und Räume aus Klassenplänen"); Text("Nur soweit Klassenpläne Daten enthalten.", style = MaterialTheme.typography.bodySmall) }
                 Switch(checked = derived, onCheckedChange = { derived = it })

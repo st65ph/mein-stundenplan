@@ -18,7 +18,7 @@ fun SchoolOptions(state: String, derived: Boolean, onState: (String) -> Unit, on
                 germanStates.forEach { (code, name) -> DropdownMenuItem(text = { Text(name) }, onClick = { expanded = false; onState(code) }) }
             }
         }
-        if (state.isNotEmpty()) Text("Ferientermine von ferien-api.de; Bundesland und Jahr werden übertragen. Angaben ohne Gewähr, bewegliche Ferientage können fehlen.", style = MaterialTheme.typography.bodySmall)
+        if (state.isNotEmpty()) Text("Ferientermine von schulferien-api.de; Bundesland und Jahr werden übertragen. Angaben ohne Gewähr, bewegliche Ferientage können fehlen.", style = MaterialTheme.typography.bodySmall)
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Lehrer und Räume aus Klassenplänen")

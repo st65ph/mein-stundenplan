@@ -22,7 +22,7 @@ Für den Abruf werden die von der Schule bereitgestellten Zugangsdaten benötigt
 
 ### Ferien und abgeleitete Pläne
 
-Unter **Einstellungen → Meine Schulen** lässt sich pro Schule ein Bundesland auswählen. Die Ferien werden von [ferien-api.de](https://ferien-api.de/) geladen. Dabei werden Bundesland und Jahr, aber keine Schulnummer oder Zugangsdaten an den Dienst übertragen. Die Angaben sind ohne Gewähr; bewegliche und schulspezifische Ferientage können fehlen.
+Unter **Einstellungen → Meine Schulen** lässt sich pro Schule ein Bundesland auswählen. Die Ferien werden von [schulferien-api.de](https://schulferien-api.de/) geladen. Dabei werden Bundesland und Jahr, aber keine Schulnummer oder Zugangsdaten an den Dienst übertragen. Die Angaben sind ohne Gewähr; bewegliche und schulspezifische Ferientage können fehlen. Quelle: [Deutsche Schulferien API](https://github.com/maxleistner/deutsche-schulferien-api), Daten unter [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). Wenn einzelne Jahre nicht abrufbar sind, zeigt die App verfügbare Jahre mit einem Hinweis an.
 
 Dort lässt sich auch **Lehrer und Räume aus Klassenplänen** einschalten. Die App verwendet dafür ausschließlich Klassenpläne, die mit dem vorhandenen Zugang abrufbar sind. Diese Ansichten können unvollständig oder mehrdeutig sein und sind kein Nachweis dafür, dass ein Lehrer oder Raum frei ist. Wenn die Option ausgeschaltet ist, versucht die App den direkten Abruf der jeweiligen Planart.
 

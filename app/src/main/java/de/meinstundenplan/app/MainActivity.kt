@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -51,6 +52,7 @@ import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
 import de.meinstundenplan.app.ui.onboarding.FirstSchool
+import de.meinstundenplan.app.ui.onboarding.WelcomeScreen
 import de.meinstundenplan.app.sync.*
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -81,8 +83,17 @@ class MainActivity : ComponentActivity() {
                 val loadedSchools by dao.observeAll().collectAsState(initial = null)
                 val schools = loadedSchools ?: emptyList()
                 var addingFirst by remember { mutableStateOf(false) }
+                var started by rememberSaveable { mutableStateOf(planPreferences.getBoolean("first_setup_completed", false)) }
+                LaunchedEffect(loadedSchools, addingFirst) {
+                    if (!loadedSchools.isNullOrEmpty() && !addingFirst) {
+                        started = true
+                        planPreferences.edit().putBoolean("first_setup_completed", true).apply()
+                    }
+                }
                 if (loadedSchools == null) {
                     Box(Modifier.fillMaxSize()) { CircularProgressIndicator() }
+                } else if ((schools.isEmpty() || addingFirst) && !started) {
+                    WelcomeScreen(onStart = { started = true })
                 } else if (schools.isEmpty() || addingFirst) {
                     FirstSchool { name, number, username, password, server, state, derived ->
                         addingFirst = true
@@ -90,7 +101,7 @@ class MainActivity : ComponentActivity() {
                         try {
                             id = dao.insert(School(name = name, schoolNumber = number, username = username, serverSuffix = server, isActive = true))
                             check(secret.edit().putString(id.toString(), password).commit())
-                            planPreferences.edit().putString("holiday_state_$id", state).putBoolean("derived_$id", derived).apply()
+                            planPreferences.edit().putString("holiday_state_$id", state).putBoolean("derived_$id", derived).putBoolean("first_setup_completed", true).apply()
                         } catch (e: Exception) {
                             id?.let { dao.deleteById(it); secret.edit().remove(it.toString()).apply() }
                             throw e
@@ -133,8 +144,11 @@ class MainActivity : ComponentActivity() {
                     if (holidayState.isNotEmpty()) {
                         val dates = schoolWeek(date)
                         val years = dates.flatMap { listOf(it.year - 1, it.year) }.toSet()
-                        try { holidays = HolidayClient.load(holidayState, years) }
-                        catch (e: CancellationException) { throw e }
+                        try {
+                            val result = HolidayClient.load(holidayState, years)
+                            holidays = result.holidays
+                            if (result.unavailableYears.isNotEmpty()) holidayError = "Ferientermine für ${result.unavailableYears.sorted().joinToString(", ")} konnten nicht geladen werden."
+                        } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { holidayError = "Ferientermine konnten nicht geladen werden." }
                     }
                 }
