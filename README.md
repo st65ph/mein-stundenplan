@@ -54,3 +54,5 @@ Die Beta-Version verwendet `JJJJ.MM.TT-Beta.N`, wobei `N` auch fehlgeschlagene B
 ## Verbindungssicherheit
 
 Die App prüft HTTPS-Zertifikate und Hostnamen. Für die konfigurierten Stundenplan24-Hosts vertraut sie zusätzlich zum System-Truststore dem öffentlichen Sectigo Public Server Authentication Root R46, um ältere Android-Geräte zu unterstützen. Sein SHA-256-Fingerabdruck lautet `7BB647A62AEEAC88BF257AA522D01FFEA395E0AB45C73F93F65654EC38F25A06`; siehe [Sectigo](https://www.sectigo.com/knowledge-base/detail/Sectigo-Public-Intermediates-and-Roots). Änderungen der Zertifikatskette müssen gepflegt werden. Der TLS-Check in Pull Requests prüft öffentliche Server ohne Schulnummer oder Passwort; er ersetzt keinen Test auf dem Android-Gerät.
+
+Das Logo liegt als vektorisierte SVG-Datei unter `design/app-logo.svg`. Für die Android-Oberfläche wird die daraus erzeugte VectorDrawable-Ressource verwendet; das Launcher-Icon bleibt für ältere Geräte als PNG in verschiedenen Größen verfügbar. Die Ecken werden abgerundet dargestellt.

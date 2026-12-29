@@ -31,7 +31,7 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
     Scaffold { padding ->
         Column(Modifier.padding(padding).fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Image(painterResource(R.mipmap.ic_launcher), contentDescription = "Mein Stundenplan", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(20)))
+                Image(painterResource(R.drawable.ic_logo), contentDescription = "Mein Stundenplan", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(20)))
                 Text("Herzlich willkommen", style = MaterialTheme.typography.headlineMedium)
             }
             Text("Richte zuerst deine Schule ein. Weitere Schulen kannst du später in den Einstellungen hinzufügen. Alle Einstellungen lassen sich später ändern.")

@@ -44,7 +44,7 @@ fun FirstSchoolIntro(animate: Boolean, onAnimationComplete: () -> Unit, onSave: 
                 val x = startX + (24.dp - startX) * fraction
                 val y = startY + (topInset + 24.dp - startY) * fraction
                 Image(
-                    painter = painterResource(R.mipmap.ic_launcher), contentDescription = "Mein Stundenplan",
+                    painter = painterResource(R.drawable.ic_logo), contentDescription = "Mein Stundenplan",
                     modifier = Modifier.offset(x = x, y = y).size(size).clip(RoundedCornerShape(20))
                 )
             }
