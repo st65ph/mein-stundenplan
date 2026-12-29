@@ -55,8 +55,7 @@ import de.meinstundenplan.app.ui.plan.SchoolOptions
 import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
-import de.meinstundenplan.app.ui.onboarding.FirstSchool
-import de.meinstundenplan.app.ui.onboarding.WelcomeScreen
+import de.meinstundenplan.app.ui.onboarding.FirstSchoolIntro
 import de.meinstundenplan.app.sync.*
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -98,10 +97,8 @@ class MainActivity : ComponentActivity() {
                 }
                 if (loadedSchools == null) {
                     Box(Modifier.fillMaxSize()) { CircularProgressIndicator() }
-                } else if ((schools.isEmpty() || addingFirst) && !started) {
-                    WelcomeScreen(onStart = { started = true })
                 } else if (schools.isEmpty() || addingFirst) {
-                    FirstSchool { name, number, username, password, server, state, derived ->
+                    FirstSchoolIntro(animate = !started, onAnimationComplete = { started = true }) { name, number, username, password, server, state, derived ->
                         addingFirst = true
                         var id: Long? = null
                         try {
