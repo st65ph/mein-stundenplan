@@ -119,6 +119,7 @@ class MainActivity : ComponentActivity() {
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
                 var date by remember { mutableStateOf(LocalDate.now()) }
                 var showSubjectFilter by remember { mutableStateOf(false) }
+                var showClassInput by remember { mutableStateOf(false) }
                 var refreshGeneration by remember { mutableIntStateOf(0) }
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 var loading by remember { mutableStateOf(false) }
@@ -239,6 +240,13 @@ class MainActivity : ComponentActivity() {
                                 val filterKey = subjectFilterPreferenceKey(active?.id ?: 0L, type, selection)
                                 val hiddenSubjects = remember(filterKey, subjectFilterVersion) { planPreferences.getStringSet(filterKey, emptySet())?.toSet() ?: emptySet() }
                                 val visibleDays = remember(weekDays, selection, hiddenSubjects) { filterSubjects(weekDays, selection, hiddenSubjects) }
+                                if (showClassInput) {
+                                    var className by remember(active?.id) { mutableStateOf(if (type == PlanType.KLASSEN) selection else "") }
+                                    AlertDialog(onDismissRequest = { showClassInput = false }, title = { Text("Klasse eingeben") },
+                                        text = { Column { Text("Gib die Klassenbezeichnung genau wie im Schulplan ein."); OutlinedTextField(className, { className = it }, label = { Text("Klasse") }, singleLine = true) } },
+                                        confirmButton = { TextButton(enabled = className.isNotBlank(), onClick = { selectPlan(PlanSelection(PlanType.KLASSEN, className.trim())); showClassInput = false }) { Text("Übernehmen") } },
+                                        dismissButton = { TextButton(onClick = { showClassInput = false }) { Text("Abbrechen") } })
+                                }
                                 if (showSubjectFilter) SubjectFilterDialog(availableSubjects(weekDays, selection), hiddenSubjects,
                                     onChange = { planPreferences.edit().putStringSet(filterKey, it.toSet()).apply(); subjectFilterVersion++ },
                                     onDismiss = { showSubjectFilter = false })
@@ -251,7 +259,8 @@ class MainActivity : ComponentActivity() {
                                         },
                                         onManageFavorites = { favoriteNotice = ""; page = 4 },
                                         onSubjects = { showSubjectFilter = true },
-                                        onRefresh = { refreshGeneration++ })
+                                        onRefresh = { refreshGeneration++ },
+                                        onEnterClass = { showClassInput = true })
                                 } else {
                                     if (favorites.isNotEmpty()) {
                                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -274,12 +283,13 @@ class MainActivity : ComponentActivity() {
                                         Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)
                                         OutlinedButton(onClick = { date = date.plusWeeks(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("›") }
                                     }
-                                    if (names.isNotEmpty()) {
+                                    if (names.isNotEmpty() || type == PlanType.KLASSEN) {
                                         var expanded by remember { mutableStateOf(false) }
                                         Box {
                                             OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
                                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
                                                 names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selectPlan(PlanSelection(type, key)); expanded = false }) }
+                                                if (type == PlanType.KLASSEN) DropdownMenuItem(text = { Text("Klasse manuell eingeben") }, onClick = { expanded = false; showClassInput = true })
                                             }
                                         }
                                     }
