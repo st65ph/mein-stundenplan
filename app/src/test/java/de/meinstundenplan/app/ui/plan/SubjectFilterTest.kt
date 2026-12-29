@@ -30,4 +30,13 @@ class SubjectFilterTest {
         val filtered = filterSubjects(week, "12c", setOf("---", "- - -", "Ma"))
         assertEquals(listOf("Ausfall", "Ausfall"), filtered[0].plan!!.classes.getValue("12c").lessons.map { it.displaySubject })
     }
+    @Test fun metadataProvidesSubjectsWithoutAWeekPlan() {
+        val catalog = TimetableDay(date, classes = mapOf(
+            "10a" to ClassPlan("10a", courses = listOf(Course("1", subject = " Bio "), Course("2", subject = "---"), Course("3"))),
+            "10b" to ClassPlan("10b", courses = listOf(Course("4", subject = "Ma")))
+        ))
+        assertEquals(setOf("Bio"), availableSubjects(emptyList(), "10a", catalog))
+        assertEquals(emptySet<String>(), availableSubjects(emptyList(), "missing", catalog))
+        assertEquals(setOf("Ma", "En", "", "Bio"), availableSubjects(days, "12c", TimetableDay(date, classes = mapOf("12c" to ClassPlan("12c", courses = listOf(Course("1", subject = "Bio")))))))
+    }
 }

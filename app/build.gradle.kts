@@ -80,5 +80,6 @@ dependencies {
     implementation(libs.androidx.work.runtime.ktx)
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("net.sf.kxml:kxml2:2.3.0")
     debugImplementation(libs.androidx.compose.ui.tooling)
 }
