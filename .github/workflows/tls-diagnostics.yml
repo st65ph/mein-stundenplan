@@ -61,6 +61,6 @@ jobs:
           result=$?
           cat "$RUNNER_TEMP/build.log"
           if [ "$result" -ne 0 ]; then
-            grep -E '(^e: | FAILED$|^> |^Execution failed|^Caused by:|^\* What went wrong:)' "$RUNNER_TEMP/build.log" | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
+            grep -E '(^e: | FAILED$|^Execution failed|^Caused by:|^\* What went wrong:|^   > )' "$RUNNER_TEMP/build.log" | tail -30 | while IFS= read -r line; do echo "::error::$line"; done
           fi
           exit "$result"
