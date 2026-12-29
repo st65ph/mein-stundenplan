@@ -291,8 +291,8 @@ class MainActivity : ComponentActivity() {
                                 if (hiddenSubjects.isNotEmpty()) Text("${hiddenSubjects.size} Fächer ausgeblendet", style = MaterialTheme.typography.labelSmall)
                                 if (weekDays.isNotEmpty()) {
                                     if (!compact) Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
-                                    if (compact) CompactWeekGrid(visibleDays, selection, Modifier.weight(1f), holidays)
-                                    else WeekGrid(visibleDays, selection, Modifier.weight(1f), holidays)
+                                    if (compact) CompactWeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
+                                    else WeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
                                 }
 
                             }
