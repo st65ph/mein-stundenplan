@@ -33,6 +33,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.local.AppDatabase
+import de.meinstundenplan.app.data.selection.PlanSelection
+import de.meinstundenplan.app.data.selection.PlanSelectionStore
+import de.meinstundenplan.app.data.selection.SharedSelectionStorage
 import de.meinstundenplan.app.data.model.*
 import de.meinstundenplan.app.ui.theme.AppAppearanceTheme
 import de.meinstundenplan.app.ui.theme.AppearanceSettings
@@ -114,13 +117,26 @@ class MainActivity : ComponentActivity() {
                 var add by remember { mutableStateOf(false) }
                 var serverSuffix by remember { mutableIntStateOf(0) }
                 var schoolName by remember { mutableStateOf("") }; var number by remember { mutableStateOf("") }; var username by remember { mutableStateOf("schueler") }; var password by remember { mutableStateOf("") }
-                var date by remember { mutableStateOf(LocalDate.now()) }; var type by remember { mutableStateOf(PlanType.KLASSEN) }
+                var date by remember { mutableStateOf(LocalDate.now()) }
                 var showSubjectFilter by remember { mutableStateOf(false) }
                 var refreshGeneration by remember { mutableIntStateOf(0) }
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
-                var selection by remember { mutableStateOf("") }; var loading by remember { mutableStateOf(false) }
+                var loading by remember { mutableStateOf(false) }
                 var subjectFilterVersion by remember { mutableIntStateOf(0) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
+                val selectionStore = remember { PlanSelectionStore(SharedSelectionStorage(planPreferences)) }
+                var selectedPlan by remember(active?.id) {
+                    mutableStateOf(active?.let { selectionStore.load(it.id) } ?: PlanSelection(PlanType.KLASSEN, ""))
+                }
+                val type = selectedPlan.type
+                val selection = selectedPlan.name
+                fun selectPlan(value: PlanSelection) {
+                    selectedPlan = value
+                    active?.let { selectionStore.save(it.id, value) }
+                }
+                fun selectType(value: PlanType) {
+                    if (type != value) selectPlan(active?.let { selectionStore.loadType(it.id, value) } ?: PlanSelection(value, ""))
+                }
                 val scope = rememberCoroutineScope()
                 var automatic by remember { mutableStateOf(syncEnabled(this@MainActivity)) }
                 var interval by remember { mutableIntStateOf(syncInterval(this@MainActivity)) }
@@ -153,7 +169,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 val favorites = allFavorites.filter { it.schoolId == active?.id }
-                LaunchedEffect(active?.id) { selection = ""; favoriteNotice = "" }
+                LaunchedEffect(active?.id) { favoriteNotice = "" }
                 LaunchedEffect(active?.id, active?.serverSuffix, date, type, refreshGeneration, derivedEnabled) {
                     weekDays = emptyList()
                     if (active != null) {
@@ -175,7 +191,7 @@ class MainActivity : ComponentActivity() {
                             }.awaitAll()
                         }
                         val names = weekDays.flatMap { it.plan?.classes?.keys.orEmpty() }.distinct().sorted()
-                        if (selection.isEmpty() && names.isNotEmpty()) selection = names.first()
+                        if (selectedPlan.type == type && selectedPlan.name.isEmpty() && names.isNotEmpty()) selectPlan(PlanSelection(type, names.first()))
                     }
                     loading = false
                 }
@@ -228,10 +244,10 @@ class MainActivity : ComponentActivity() {
                                     onDismiss = { showSubjectFilter = false })
                                 if (compact && active != null) {
                                     PlanActionBar(type, selection, names, favorites, loading,
-                                        onType = { selectedType -> if (type != selectedType) { type = selectedType; selection = "" } },
-                                        onSelection = { selection = it },
+                                        onType = { selectType(it) },
+                                        onSelection = { selectPlan(PlanSelection(type, it)) },
                                         onFavorite = { favorite ->
-                                            PlanType.entries.find { it.name == favorite.planType }?.let { type = it; selection = favorite.name }
+                                            PlanType.entries.find { it.name == favorite.planType }?.let { selectPlan(PlanSelection(it, favorite.name)) }
                                         },
                                         onManageFavorites = { favoriteNotice = ""; page = 4 },
                                         onSubjects = { showSubjectFilter = true },
@@ -243,13 +259,13 @@ class MainActivity : ComponentActivity() {
                                                 val favoriteType = PlanType.entries.find { it.name == favorite.planType }
                                                 if (favoriteType != null) FilterChip(
                                                     selected = type == favoriteType && selection == favorite.name,
-                                                    onClick = { type = favoriteType; selection = favorite.name },
+                                                    onClick = { selectPlan(PlanSelection(favoriteType, favorite.name)) },
                                                     label = { Text("★ ${favorite.name} · ${planTypeLabel(favoriteType)}", maxLines = 1) }
                                                 )
                                             }
                                         }
                                     }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { if (type != t) { type = t; selection = "" } }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { selectType(t) }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
                                     TextButton(onClick = { showSubjectFilter = true }) { Text("Fächer auswählen") }
                                     val dates = schoolWeek(date)
                                     val label = "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}"
@@ -263,7 +279,7 @@ class MainActivity : ComponentActivity() {
                                         Box {
                                             OutlinedButton(onClick = { expanded = true }) { Text(selection.ifEmpty { "Auswahl" }) }
                                             DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                                                names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selection = key; expanded = false }) }
+                                                names.forEach { key -> DropdownMenuItem(text = { Text(key) }, onClick = { selectPlan(PlanSelection(type, key)); expanded = false }) }
                                             }
                                         }
                                     }
@@ -300,7 +316,7 @@ class MainActivity : ComponentActivity() {
                                                         onDerived = { planPreferences.edit().putBoolean("derived_${school.id}", it).apply(); schoolOptionsVersion++ }
                                                     )
                                                 }
-                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); planPreferences.edit().apply {
+                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planPreferences.edit().apply {
                                                     remove("holiday_state_${school.id}"); remove("derived_${school.id}")
                                                     planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") }.forEach { remove(it) }
                                                 }.apply() } }) { Text("Löschen") }
