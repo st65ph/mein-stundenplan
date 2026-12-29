@@ -30,6 +30,7 @@ import java.util.concurrent.TimeUnit
 
 private const val WORK_NAME = "plan-change-check"
 private const val CHANNEL = "plan_changes"
+private const val TEST_NOTIFICATION_ID = 1002
 private val syncMutex = Mutex()
 
 fun syncPreferences(context: Context) = context.getSharedPreferences("plan_sync", Context.MODE_PRIVATE)
@@ -120,8 +121,27 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
     if (changes.isNotEmpty() && syncEnabled(context)) notifyPlanChange(context, changes.distinct())
 }
 
+internal fun notificationBlockReason(permissionGranted: Boolean, appEnabled: Boolean, channelEnabled: Boolean): String? = when {
+    !permissionGranted -> "Android-Berechtigung nicht erteilt."
+    !appEnabled -> "Benachrichtigungen sind in Android deaktiviert."
+    !channelEnabled -> "Der Kanal für Stundenplanänderungen ist in Android deaktiviert."
+    else -> null
+}
+
+fun notificationAvailability(context: Context): String? {
+    val permissionGranted = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+    val manager = context.getSystemService(NotificationManager::class.java)
+    return notificationBlockReason(permissionGranted, NotificationManagerCompat.from(context).areNotificationsEnabled(), manager.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE)
+}
+
+fun sendTestNotification(context: Context): Boolean = postNotification(context, listOf("Das ist eine Testbenachrichtigung."), TEST_NOTIFICATION_ID, true)
+
 private fun notifyPlanChange(context: Context, changes: List<String>) {
-    if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return
+    postNotification(context, changes, 1001, false)
+}
+
+private fun postNotification(context: Context, changes: List<String>, id: Int, test: Boolean): Boolean {
+    if (notificationAvailability(context) != null) return false
     val manager = context.getSystemService(NotificationManager::class.java)
     manager.createNotificationChannel(NotificationChannel(CHANNEL, "Stundenplanänderungen", NotificationManager.IMPORTANCE_DEFAULT))
     val intent = PendingIntent.getActivity(context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
@@ -129,8 +149,8 @@ private fun notifyPlanChange(context: Context, changes: List<String>) {
     val publicNotification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
         .setContentTitle("Stundenplan aktualisiert").setContentText("Es gibt Änderungen im Stundenplan.").build()
     val notification = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(android.R.drawable.ic_dialog_info)
-        .setContentTitle("Stundenplan aktualisiert").setContentText(changes.first())
+        .setContentTitle(if (test) "Testbenachrichtigung" else "Stundenplan aktualisiert").setContentText(changes.first())
         .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(publicNotification)
         .setContentIntent(intent).setAutoCancel(true).build()
-    try { NotificationManagerCompat.from(context).notify(1001, notification) } catch (_: SecurityException) { }
+    return try { NotificationManagerCompat.from(context).notify(id, notification); true } catch (_: SecurityException) { false }
 }

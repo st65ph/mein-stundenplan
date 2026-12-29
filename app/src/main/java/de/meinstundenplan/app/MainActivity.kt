@@ -3,6 +3,7 @@ package de.meinstundenplan.app
 import android.os.Bundle
 import android.Manifest
 import android.os.Build
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.lifecycle.Lifecycle
@@ -141,8 +142,40 @@ class MainActivity : ComponentActivity() {
                 val scope = rememberCoroutineScope()
                 var automatic by remember { mutableStateOf(syncEnabled(this@MainActivity)) }
                 var interval by remember { mutableIntStateOf(syncInterval(this@MainActivity)) }
-                val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
+                var notificationStatus by remember { mutableStateOf(notificationAvailability(this@MainActivity)) }
+                var testNotice by remember { mutableStateOf("") }
+                val permissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+                    notificationStatus = notificationAvailability(this@MainActivity)
+                }
                 val lifecycleOwner = LocalLifecycleOwner.current
+                DisposableEffect(lifecycleOwner) {
+                    val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) notificationStatus = notificationAvailability(this@MainActivity)
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+                }
+                var askNotificationSetup by remember { mutableStateOf(!syncPreferences(this@MainActivity).getBoolean("setup_explained", false) && !automatic) }
+                fun enableAutomatic() {
+                    automatic = true
+                    syncPreferences(this@MainActivity).edit().putBoolean("enabled", true).apply()
+                    schedulePlanChecks(this@MainActivity)
+                    if (Build.VERSION.SDK_INT >= 33 && notificationAvailability(this@MainActivity) != null) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                }
+                if (askNotificationSetup) AlertDialog(
+                    onDismissRequest = { askNotificationSetup = false; syncPreferences(this@MainActivity).edit().putBoolean("setup_explained", true).apply() },
+                    title = { Text("Über Planänderungen informieren?") },
+                    text = { Text("Die App prüft die nächsten fünf Schultage regelmäßig auf Änderungen. Der erste erfolgreiche Abruf ist der Ausgangsstand. Im Hintergrund kann Android die Prüfung verzögern. Du kannst die Funktion später in den Einstellungen ändern.") },
+                    confirmButton = { TextButton(onClick = {
+                        askNotificationSetup = false
+                        syncPreferences(this@MainActivity).edit().putBoolean("setup_explained", true).apply()
+                        enableAutomatic()
+                    }) { Text("Aktivieren") } },
+                    dismissButton = { TextButton(onClick = {
+                        askNotificationSetup = false
+                        syncPreferences(this@MainActivity).edit().putBoolean("setup_explained", true).apply()
+                    }) { Text("Nicht jetzt") } }
+                )
                 LaunchedEffect(automatic, interval, lifecycleOwner) {
                     if (automatic) lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
                         while (true) {
@@ -380,11 +413,13 @@ class MainActivity : ComponentActivity() {
                                                 Text("Prüft die nächsten fünf Schultage. Favoriten und Fächerauswahl werden berücksichtigt; ohne Favoriten nur allgemeiner Hinweis. Der erste Abruf ist der Ausgangsstand.", style = MaterialTheme.typography.bodySmall)
                                             }
                                             Switch(checked = automatic, onCheckedChange = { enabled ->
-                                                automatic = enabled
-                                                syncPreferences(this@MainActivity).edit().putBoolean("enabled", enabled).apply()
-                                                schedulePlanChecks(this@MainActivity)
-                                                if (!enabled) { getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply(); snapshotStore(this@MainActivity).edit().clear().apply() }
-                                                if (enabled && Build.VERSION.SDK_INT >= 33) permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                                if (enabled) enableAutomatic() else {
+                                                    automatic = false
+                                                    syncPreferences(this@MainActivity).edit().putBoolean("enabled", false).apply()
+                                                    schedulePlanChecks(this@MainActivity)
+                                                    getSharedPreferences("plan_fingerprints", MODE_PRIVATE).edit().clear().apply()
+                                                    snapshotStore(this@MainActivity).edit().clear().apply()
+                                                }
                                             })
                                         }
                                         if (automatic) {
@@ -400,7 +435,16 @@ class MainActivity : ComponentActivity() {
                                                 }
                                             }
                                             Text("Im Vordergrund nach Intervall; im Hintergrund frühestens alle 15 Minuten, eventuell später. Benachrichtigungen benötigen die Android-Berechtigung.", style = MaterialTheme.typography.bodySmall)
-                                            if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Benachrichtigungen erlauben") }
+                                            Text(notificationStatus ?: "Android-Benachrichtigungen sind aktiviert.", style = MaterialTheme.typography.bodySmall, color = if (notificationStatus == null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.error)
+                                            if (notificationStatus != null) {
+                                                if (Build.VERSION.SDK_INT >= 33) TextButton(onClick = { permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Berechtigung anfragen") }
+                                                TextButton(onClick = { startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, packageName)) }) { Text("Android-Benachrichtigungseinstellungen öffnen") }
+                                            }
+                                            TextButton(onClick = {
+                                                notificationStatus = notificationAvailability(this@MainActivity)
+                                                testNotice = if (sendTestNotification(this@MainActivity)) "Test gesendet. Prüfe die Benachrichtigungsleiste." else "Test nicht gesendet. Prüfe die Android-Benachrichtigungseinstellungen."
+                                            }) { Text("Testbenachrichtigung senden") }
+                                            if (testNotice.isNotEmpty()) Text(testNotice, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
                                     item { TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }

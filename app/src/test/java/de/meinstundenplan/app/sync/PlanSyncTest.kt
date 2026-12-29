@@ -7,6 +7,12 @@ import org.junit.Test
 
 class PlanSyncTest {
     private val monday = LocalDate.of(2027, 1, 4)
+    @Test fun reportsWhyNotificationsAreBlocked() {
+        assertTrue(notificationBlockReason(false, false, false)!!.contains("Berechtigung"))
+        assertTrue(notificationBlockReason(true, false, false)!!.contains("deaktiviert"))
+        assertTrue(notificationBlockReason(true, true, false)!!.contains("Kanal"))
+        assertNull(notificationBlockReason(true, true, true))
+    }
     @Test fun checksFiveSchoolDaysAcrossWeekend() {
         assertEquals(listOf("2027-01-08", "2027-01-11", "2027-01-12", "2027-01-13", "2027-01-14"), daysToCheck(LocalDate.of(2027, 1, 8)).map { it.toString() })
         assertEquals(LocalDate.of(2027, 1, 11), daysToCheck(LocalDate.of(2027, 1, 9)).first())
