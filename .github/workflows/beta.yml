@@ -11,6 +11,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -24,8 +25,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           RELEASE_CHANNEL: beta
         run: bash .github/scripts/version.sh
-      - name: APK bauen
-        run: VERSION_CODE=$(( $(date +%s) - 1577836800 )) ./gradlew assembleRelease
+      - name: APK signieren und Signatur prüfen
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: bash .github/scripts/build-signed-apk.sh
       - uses: actions/upload-artifact@v6
         with:
           name: beta-apk
@@ -36,4 +41,4 @@ jobs:
         run: |
           apk="mein-stundenplan-${APP_VERSION}.apk"
           cp app/build/outputs/apk/release/*.apk "$apk"
-          gh release create "$APP_VERSION" "$apk" --target "$GITHUB_SHA" --prerelease --title "$APP_VERSION" --notes "Automatischer Build von Commit $GITHUB_SHA. Bei Installationskonflikten muss die vorherige Version möglicherweise deinstalliert werden; dabei gehen App-Daten verloren."
+          gh release create "$APP_VERSION" "$apk" --target "$GITHUB_SHA" --prerelease --title "$APP_VERSION" --notes "Automatischer Build von Commit $GITHUB_SHA. Beim ersten Wechsel auf die dauerhafte Signatur kann eine Neuinstallation erforderlich sein; dabei gehen App-Daten verloren."
