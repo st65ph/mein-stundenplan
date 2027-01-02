@@ -67,7 +67,7 @@ jobs:
           export ANDROID_KEYSTORE_BASE64="$(base64 -w 0 "$RUNNER_TEMP/test.p12")"
           export ANDROID_KEYSTORE_PASSWORD=testpass ANDROID_KEY_ALIAS=test
           if ! bash .github/scripts/build-signed-apk.sh > "$RUNNER_TEMP/test-build.log" 2>&1; then
-            tail -40 "$RUNNER_TEMP/test-build.log" | while IFS= read -r line; do echo "::error::$line"; done
+            python3 -c 'import os; s=open(os.environ["RUNNER_TEMP"] + "/test-build.log").readlines()[-50:]; print("::error::" + "".join(s).replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))' 
             exit 1
           fi
           ./gradlew testDebugUnitTest --no-daemon
