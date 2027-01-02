@@ -71,4 +71,7 @@ jobs:
             exit 1
           fi
           unset ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS
-          ./gradlew testDebugUnitTest --no-daemon
+          if ! ./gradlew testDebugUnitTest --no-daemon > "$RUNNER_TEMP/unit-tests.log" 2>&1; then
+            python3 -c 'import glob,xml.etree.ElementTree as E; files=glob.glob("app/build/test-results/testDebugUnitTest/TEST-*.xml"); failures=[(t.attrib.get("classname", "") + "." + t.attrib.get("name", "") + ": " + (f.text or "")) for p in files for t in E.parse(p).iter("testcase") for f in t.findall("failure")]; s="\n".join(failures) or open(__import__("os").environ["RUNNER_TEMP"] + "/unit-tests.log").read()[-5000:]; print("::error::" + s.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A"))'
+            exit 1
+          fi

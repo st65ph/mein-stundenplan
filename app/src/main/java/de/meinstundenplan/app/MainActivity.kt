@@ -390,10 +390,12 @@ class MainActivity : ComponentActivity() {
                                                         onDerived = { planPreferences.edit().putBoolean("derived_${school.id}", it).apply(); schoolOptionsVersion++ }
                                                     )
                                                 }
-                                                TextButton(onClick = { scope.launch { dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planCache.removeSchool(school.id); planPreferences.edit().apply {
-                                                    remove("holiday_state_${school.id}"); remove("derived_${school.id}")
-                                                    planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") }.forEach { remove(it) }
-                                                }.apply() } }) { Text("Löschen") }
+                                                TextButton(onClick = { scope.launch { removeSchoolWithSyncLock(this@MainActivity, school.id) {
+                                                    dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planCache.removeSchool(school.id); planPreferences.edit().apply {
+                                                        remove("holiday_state_${school.id}"); remove("derived_${school.id}")
+                                                        planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") }.forEach { remove(it) }
+                                                    }.apply()
+                                                } } }) { Text("Löschen") }
                                             }
                                         }
                                     }

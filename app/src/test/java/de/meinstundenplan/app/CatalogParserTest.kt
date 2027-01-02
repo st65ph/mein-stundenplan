@@ -19,4 +19,12 @@ class CatalogParserTest {
         assertEquals("123", course.number)
         assertTrue(result.classes.getValue("10b").courses.isEmpty())
     }
+    @Test fun rejectsWrongRootAndDocumentType() {
+        val client = PlanClient()
+        val date = LocalDate.of(2027, 1, 1)
+        listOf("<html><VpMobil/></html>", "<!-- <VpMobil --> <html/>", "<!DOCTYPE VpMobil [<!ENTITY x 'boom'>]><VpMobil>&x;</VpMobil>", "").forEach { xml ->
+            assertThrows(Exception::class.java) { client.parseXml(KXmlParser(), xml, date, PlanType.KLASSEN) }
+        }
+        assertTrue(client.parseXml(KXmlParser(), "<VpMobil/>", date, PlanType.KLASSEN).classes.isEmpty())
+    }
 }
