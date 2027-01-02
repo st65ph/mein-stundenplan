@@ -22,5 +22,6 @@ build_tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d -
 apksigner="$ANDROID_HOME/build-tools/$build_tools/apksigner"
 verified=$("$apksigner" verify --verbose --print-certs "$apk")
 printf '%s\n' "$verified"
-actual=$(printf '%s\n' "$verified" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]')
+[[ "$verified" == *"Number of signers: 1"* ]] || { echo 'Unexpected APK signer count.' >&2; exit 1; }
+actual=$(printf '%s\n' "$verified" | sed -nE 's/^(Signer #[0-9]+|V[0-9.]+ Signer): certificate SHA-256 digest: //p' | tr '[:upper:]' '[:lower:]' | sort -u)
 [[ "$actual" == "$expected" ]] || { echo 'APK signing certificate does not match the configured key.' >&2; exit 1; }
