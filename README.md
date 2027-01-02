@@ -26,6 +26,12 @@ Unter **Einstellungen → Meine Schulen** lässt sich pro Schule ein Bundesland 
 
 Dort lässt sich auch **Lehrer und Räume aus Klassenplänen** einschalten. Die App verwendet dafür ausschließlich Klassenpläne, die mit dem vorhandenen Zugang abrufbar sind. Diese Ansichten können unvollständig oder mehrdeutig sein und sind kein Nachweis dafür, dass ein Lehrer oder Raum frei ist. Wenn die Option ausgeschaltet ist, versucht die App den direkten Abruf der jeweiligen Planart.
 
+### Setup sichern und wiederherstellen
+
+Unter **Einstellungen → Setup exportieren** lässt sich eine passwortgeschützte Sicherungsdatei erstellen. Sie enthält Schulen einschließlich Zugangsdaten, Favoriten, Fächerfilter und Fachfarben, Design- und Benachrichtigungseinstellungen sowie importierte Schriften. Das Passwort muss mindestens zwölf Zeichen lang sein und kann bei Verlust nicht wiederhergestellt werden. Die Datei enthält sensible Daten und sollte sicher aufbewahrt werden.
+
+Auf einem anderen Gerät kann die Datei während der **Ersteinrichtung → Setup importieren** mit demselben Passwort eingelesen werden. Der Import ist nur möglich, wenn noch keine Schule eingerichtet ist; bestehende Schulen werden nicht überschrieben. Offline-Pläne, Android-Berechtigungen und Vergleichsstände für Benachrichtigungen sind nicht Teil der Sicherung und werden auf dem neuen Gerät neu eingerichtet beziehungsweise aufgebaut.
+
 ### Offline-Nutzung
 
 Erfolgreich geladene Tagespläne werden verschlüsselt auf dem Gerät gespeichert (bis zu 60 Tage/Planarten pro Schule). Beim Öffnen zeigt die App vorhandene gespeicherte Pläne zunächst an und versucht anschließend, sie zu aktualisieren. Wenn das nicht gelingt, bleiben sie mit „Cache“ bzw. „Gespeichert“ gekennzeichnet; durch Antippen des Tages sieht man den Speicherzeitpunkt und gegebenenfalls den Abruffehler. Die Daten können veraltet sein und sind kein Ersatz für einen aktuellen Plan. Pläne, die noch nie geladen wurden, sind offline nicht verfügbar. Beim Löschen einer Schule werden ihre gespeicherten Pläne entfernt. Zugangsdaten werden nicht im Plan-Cache gespeichert.

@@ -13,6 +13,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import de.meinstundenplan.app.R
+import de.meinstundenplan.app.ui.backup.BackupControls
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -34,6 +35,7 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
                 Image(painterResource(R.drawable.ic_logo), contentDescription = "Mein Stundenplan", modifier = Modifier.size(48.dp).clip(RoundedCornerShape(20)))
                 Text("Herzlich willkommen", style = MaterialTheme.typography.headlineMedium)
             }
+            BackupControls(importMode = true)
             Text("Richte zuerst deine Schule ein. Weitere Schulen kannst du später in den Einstellungen hinzufügen. Alle Einstellungen lassen sich später ändern.")
             OutlinedTextField(name, { name = it }, label = { Text("Schulname (optional)") }, modifier = Modifier.fillMaxWidth(), singleLine = true)
             OutlinedTextField(number, { number = it }, label = { Text("Schulnummer") }, modifier = Modifier.fillMaxWidth(), singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
