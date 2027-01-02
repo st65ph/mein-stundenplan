@@ -96,7 +96,12 @@ class PlanClient(private val cache: PlanCache? = null) {
                     val number = parser.nextText()
                     courses.add(Course(number = number, teacher = teacher, group = group, subject = subject))
                 }
-                "St", "Beginn", "Ende", "Fa", "FaAe", "FaGeaendert", "Le", "LeAe", "LeGeaendert", "Ra", "RaAe", "RaGeaendert", "Nr", "If" -> if (inLesson) { val key = parser.name; fields[key] = parser.nextText() }
+                "St", "Beginn", "Ende", "Fa", "FaAe", "FaGeaendert", "Le", "LeAe", "LeGeaendert", "Ra", "RaAe", "RaGeaendert", "Nr", "If" -> if (inLesson) {
+                    val key = parser.name
+                    val changeAttribute = when (key) { "Fa" -> "FaAe"; "Le" -> "LeAe"; "Ra" -> "RaAe"; else -> null }
+                    if (changeAttribute != null && parser.getAttributeValue(null, changeAttribute) != null) fields[changeAttribute] = "1"
+                    fields[key] = parser.nextText()
+                }
             }
             if (event == XmlPullParser.END_TAG) when (parser.name) {
                 "Std" -> if (inLesson) {

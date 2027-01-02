@@ -27,4 +27,11 @@ class CatalogParserTest {
         }
         assertTrue(client.parseXml(KXmlParser(), "<VpMobil/>", date, PlanType.KLASSEN).classes.isEmpty())
     }
+    @Test fun detectsChangeAttributesInLessonFields() {
+        val xml = """<VpMobil><Kl><Kurz>10a</Kurz><Pl><Std><St>1</St><Fa FaAe="FaGeaendert">Ma</Fa><Le LeAe="LeGeaendert">AB</Le><Ra RaAe="RaGeaendert">101</Ra></Std></Pl></Kl></VpMobil>"""
+        val lesson = PlanClient().parseXml(KXmlParser(), xml, LocalDate.of(2027, 1, 1), PlanType.KLASSEN).classes.getValue("10a").lessons.single()
+        assertTrue(lesson.subjectChanged)
+        assertTrue(lesson.teacherChanged)
+        assertTrue(lesson.roomChanged)
+    }
 }
