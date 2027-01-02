@@ -2,6 +2,7 @@ package de.meinstundenplan.app.data.holidays
 
 import android.content.Context
 import android.content.SharedPreferences
+import de.meinstundenplan.app.data.network.readLimited
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -9,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 
 val germanStates = linkedMapOf(
     "BW" to "Baden-Württemberg", "BY" to "Bayern", "BE" to "Berlin", "BB" to "Brandenburg",
@@ -53,7 +55,7 @@ internal fun parseHolidayResponse(raw: String): List<SchoolHoliday> {
 }
 
 object HolidayClient {
-    private val client = OkHttpClient()
+    private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(30, TimeUnit.SECONDS).build()
     @Volatile private var saved: SharedPreferences? = null
     fun initialize(context: Context) { saved = context.applicationContext.getSharedPreferences("offline_holidays", Context.MODE_PRIVATE) }
     suspend fun load(state: String, years: Set<Int>): HolidayLoadResult = withContext(Dispatchers.IO) {
@@ -65,7 +67,7 @@ object HolidayClient {
                 val request = Request.Builder().url("https://schulferien-api.de/api/v2/$year/$state").build()
                 client.newCall(request).execute().use { response ->
                     check(response.isSuccessful) { "Ferienserver: HTTP ${response.code}" }
-                    val raw = response.body?.string() ?: error("Leere Ferienantwort")
+                    val raw = response.body?.readLimited(1_000_000) ?: error("Leere Ferienantwort")
                     val parsed = parseHolidayResponse(raw)
                     saved?.edit()?.putString(key, raw)?.apply()
                     parsed

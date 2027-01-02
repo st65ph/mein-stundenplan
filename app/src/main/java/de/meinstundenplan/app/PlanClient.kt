@@ -3,6 +3,7 @@ package de.meinstundenplan.app
 import android.util.Xml
 import de.meinstundenplan.app.data.model.*
 import de.meinstundenplan.app.data.cache.PlanCache
+import de.meinstundenplan.app.data.network.readLimited
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.Credentials
@@ -13,6 +14,7 @@ import java.io.StringReader
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 
 class PlanNotFoundException : Exception("Für diesen Tag wurde kein Plan gefunden.")
 
@@ -21,7 +23,7 @@ class PlanClient(private val cache: PlanCache? = null) {
         val cached = cache?.read(school, type, date) ?: return@withContext null
         runCatching { parse(cached.xml, date, type) to cached.savedAt }.getOrNull()
     }
-    private val client = OkHttpClient.Builder().followRedirects(false).build()
+    private val client = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).callTimeout(30, TimeUnit.SECONDS).build()
     suspend fun load(school: School, password: String, type: PlanType, date: LocalDate): TimetableDay = withContext(Dispatchers.IO) {
         val (folder, prefix) = when(type) {
             PlanType.KLASSEN -> "mobil" to "Kl"
@@ -61,20 +63,28 @@ class PlanClient(private val cache: PlanCache? = null) {
                 401, 403 -> error("Zugang verweigert. Bitte Zugangsdaten und Berechtigung prüfen.")
             }
             if (!response.isSuccessful) error("Server antwortet mit HTTP ${response.code}.")
-            (response.body ?: error("Leere Serverantwort")).string()
+            (response.body ?: error("Leere Serverantwort")).readLimited(2_000_000)
         }
     }
     internal fun parse(xml: String, date: LocalDate, type: PlanType): TimetableDay {
         return parseXml(Xml.newPullParser(), xml, date, type)
     }
     internal fun parseXml(parser: XmlPullParser, xml: String, date: LocalDate, type: PlanType): TimetableDay {
+        // No DTDs are required by VpMobil; rejecting them prevents entity expansion.
+        require(!xml.contains("<!DOCTYPE", ignoreCase = true)) { "DTD in Planantwort nicht erlaubt." }
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
+        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
         parser.setInput(StringReader(xml))
         val classes = linkedMapOf<String, ClassPlan>()
         var name = ""; var lessons = mutableListOf<Lesson>(); var courses = mutableListOf<Course>(); var inClass = false; var inLesson = false
         var fields = mutableMapOf<String, String>(); var timestamp: String? = null
         var event = parser.eventType
+        var rootSeen = false
         while (event != XmlPullParser.END_DOCUMENT) {
+            if (event == XmlPullParser.START_TAG && !rootSeen) {
+                require(parser.name == "VpMobil") { "Antwort ist kein VpMobil-Plan" }
+                rootSeen = true
+            }
             if (event == XmlPullParser.START_TAG) when (parser.name) {
                 "Kl" -> { inClass = true; name = ""; lessons = mutableListOf(); courses = mutableListOf() }
                 "Std" -> if (inClass) { inLesson = true; fields = mutableMapOf() }
@@ -100,7 +110,7 @@ class PlanClient(private val cache: PlanCache? = null) {
             }
             event = parser.next()
         }
-        require(xml.contains("<VpMobil")) { "Antwort ist kein VpMobil-Plan" }
+        require(rootSeen) { "Antwort ist kein VpMobil-Plan" }
         return TimetableDay(date = date, timestamp = timestamp, planType = type, classes = classes)
     }
 }
