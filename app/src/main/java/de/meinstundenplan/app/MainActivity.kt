@@ -59,6 +59,7 @@ import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
 import de.meinstundenplan.app.ui.onboarding.FirstSchoolIntro
+import de.meinstundenplan.app.ui.backup.BackupControls
 import de.meinstundenplan.app.sync.*
 import de.meinstundenplan.app.ui.favorites.FavoriteSettings
 import de.meinstundenplan.app.ui.favorites.planTypeLabel
@@ -451,6 +452,7 @@ class MainActivity : ComponentActivity() {
                                             if (testNotice.isNotEmpty()) Text(testNotice, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
+                                    item { BackupControls(importMode = false) }
                                     item { TextButton(onClick = { page = 5 }) { Text("Fachfarben") } }
                                     item { TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
                                     item { TextButton(onClick = { page = 3 }) { Text("App-Design") } }
