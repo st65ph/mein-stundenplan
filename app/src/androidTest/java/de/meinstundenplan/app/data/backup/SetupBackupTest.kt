@@ -63,5 +63,6 @@ class SetupBackupTest {
         try { backup.restore(uri, password); fail("Restore into existing setup accepted") } catch (_: IllegalStateException) { }
         assertEquals("school-secret-test", secret.getString(id.toString(), null))
         file.delete()
+        Unit
     }
 }
