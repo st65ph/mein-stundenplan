@@ -73,7 +73,6 @@ class PlanClient(private val cache: PlanCache? = null) {
         // No DTDs are required by VpMobil; rejecting them prevents entity expansion.
         require(!xml.contains("<!DOCTYPE", ignoreCase = true)) { "DTD in Planantwort nicht erlaubt." }
         parser.setFeature(XmlPullParser.FEATURE_PROCESS_NAMESPACES, false)
-        parser.setFeature(XmlPullParser.FEATURE_PROCESS_DOCDECL, false)
         parser.setInput(StringReader(xml))
         val classes = linkedMapOf<String, ClassPlan>()
         var name = ""; var lessons = mutableListOf<Lesson>(); var courses = mutableListOf<Course>(); var inClass = false; var inLesson = false
