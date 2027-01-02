@@ -55,6 +55,15 @@ class PlanCheckWorker(context: Context, params: WorkerParameters) : CoroutineWor
     }
 }
 
+internal fun snapshotKey(schoolId: Long, server: Int, date: LocalDate) = "$schoolId:$server:$date"
+
+/** Serialize deletion with active checks so they cannot recreate deleted snapshots. */
+suspend fun removeSchoolWithSyncLock(context: Context, schoolId: Long, delete: suspend () -> Unit) = syncMutex.withLock {
+    delete()
+    val state = snapshotStore(context)
+    state.edit().apply { state.all.keys.filter { it.startsWith("$schoolId:") }.forEach { remove(it) } }.apply()
+}
+
 internal fun daysToCheck(today: LocalDate): List<LocalDate> = generateSequence(today) { it.plusDays(1) }
     .filter { it.dayOfWeek != DayOfWeek.SATURDAY && it.dayOfWeek != DayOfWeek.SUNDAY }.take(5).toList()
 
@@ -80,7 +89,7 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
             try {
                 val plan = client.load(school, password, PlanType.KLASSEN, date)
                 if (!syncEnabled(context)) return@withLock
-                val key = "${school.id}:${date}"
+                val key = snapshotKey(school.id, school.serverSuffix, date)
                 val current = snapshot(plan)
                 val previous = state.getString(key, null)
                 val prefix = "${school.displayName} · ${date.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM."))}"
@@ -101,7 +110,7 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
             } catch (e: CancellationException) { throw e }
             catch (_: PlanNotFoundException) {
                 if (!syncEnabled(context)) return@withLock
-                val key = "${school.id}:${date}"
+                val key = snapshotKey(school.id, school.serverSuffix, date)
                 val previous = state.getString(key, null)
                 if (previous != null && previous != "missing") {
                     if (favorites.isEmpty()) changes += "Es gibt eine Veränderung."
@@ -116,7 +125,7 @@ suspend fun checkForChanges(context: Context) = syncMutex.withLock {
         }
     }
     // Bound storage to the current rolling window and configured schools.
-    val activeKeys = schools.flatMap { school -> days.map { "${school.id}:$it" } }.toSet()
+    val activeKeys = schools.flatMap { school -> days.map { snapshotKey(school.id, school.serverSuffix, it) } }.toSet()
     state.edit().apply { state.all.keys.filter { it !in activeKeys }.forEach { remove(it) } }.apply()
     if (changes.isNotEmpty() && syncEnabled(context)) notifyPlanChange(context, changes.distinct())
 }
