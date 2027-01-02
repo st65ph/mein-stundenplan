@@ -46,6 +46,8 @@ import de.meinstundenplan.app.ui.plan.WeekDayResult
 import de.meinstundenplan.app.ui.plan.WeekGrid
 import de.meinstundenplan.app.ui.plan.CompactWeekGrid
 import de.meinstundenplan.app.ui.plan.PlanDateHeader
+import de.meinstundenplan.app.ui.plan.weekIndicator
+import de.meinstundenplan.app.ui.plan.planDateLabel
 import de.meinstundenplan.app.ui.plan.PlanActionBar
 import de.meinstundenplan.app.ui.plan.SubjectFilterDialog
 import de.meinstundenplan.app.ui.plan.availableSubjects
@@ -71,7 +73,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.CancellationException
 import javax.net.ssl.SSLHandshakeException
 import java.time.LocalDate
-import java.time.format.DateTimeFormatter
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -125,8 +126,6 @@ class MainActivity : ComponentActivity() {
                 var showSubjectFilter by remember { mutableStateOf(false) }
                 var showClassInput by remember { mutableStateOf(false) }
                 var refreshGeneration by remember { mutableIntStateOf(0) }
-                var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
-                var loading by remember { mutableStateOf(false) }
                 var subjectFilterVersion by remember { mutableIntStateOf(0) }
                 var subjectColorVersion by remember { mutableIntStateOf(0) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
@@ -136,6 +135,10 @@ class MainActivity : ComponentActivity() {
                 }
                 val type = selectedPlan.type
                 val selection = selectedPlan.name
+                val currentMonday = schoolWeek(date).first()
+                var weekDays by remember(active?.id, active?.serverSuffix, type, currentMonday) { mutableStateOf<List<WeekDayResult>>(emptyList()) }
+                var loading by remember(active?.id, active?.serverSuffix, type, currentMonday) { mutableStateOf(false) }
+                var weekFallback by remember(active?.id, active?.serverSuffix, type, currentMonday) { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 fun selectPlan(value: PlanSelection) {
                     selectedPlan = value
                     active?.let { selectionStore.save(it.id, value) }
@@ -263,11 +266,32 @@ class MainActivity : ComponentActivity() {
                     }
                     loading = false
                 }
+                // Direct teacher/room plans may omit the header; try dated class plans without
+                // ever using the undated catalogue as the current week.
+                LaunchedEffect(active?.id, active?.serverSuffix, currentMonday, type, derivedEnabled, refreshGeneration, loading, weekDays) {
+                    weekFallback = emptyList()
+                    if (active != null && !loading && type != PlanType.KLASSEN && !derivedEnabled && weekDays.none { !it.plan?.weekCode.isNullOrBlank() }) {
+                        val client = PlanClient(planCache)
+                        val pass = secret.getString(active.id.toString(), "") ?: ""
+                        val dates = schoolWeek(date)
+                        val cached = coroutineScope { dates.map { day -> async {
+                            val saved = client.loadCached(active, PlanType.KLASSEN, day)
+                            if (saved != null) WeekDayResult(day, plan = saved.first, cachedAt = saved.second) else WeekDayResult(day)
+                        } }.awaitAll() }
+                        weekFallback = cached
+                        weekFallback = coroutineScope { dates.mapIndexed { index, day -> async {
+                            try { WeekDayResult(day, plan = client.load(active, pass, PlanType.KLASSEN, day)) }
+                            catch (e: CancellationException) { throw e }
+                            catch (_: Exception) { cached[index] }
+                        } }.awaitAll() }
+                    }
+                }
+                val displayedWeek = weekIndicator(weekDays, date) ?: if (weekDays.any { !it.plan?.weekCode.isNullOrBlank() }) null else weekIndicator(weekFallback, date)
                 BackHandler(enabled = page != 0) { page = if (page > 1) 1 else 0 }
                 Scaffold(
                     topBar = {
                         if (page == 0 && compact && active != null) {
-                            PlanDateHeader(date,
+                            PlanDateHeader(date, displayedWeek,
                                 onToday = { date = LocalDate.now() },
                                 onPrevious = { date = date.minusWeeks(1) },
                                 onNext = { date = date.plusWeeks(1) },
@@ -343,8 +367,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { PlanType.entries.forEach { t -> FilterChip(selected = type == t, onClick = { selectType(t) }, label = { Text(when(t) { PlanType.KLASSEN -> "Klassen"; PlanType.LEHRER -> "Lehrer"; PlanType.RAEUME -> "Räume" }) }) } }
                                     TextButton(onClick = { showSubjectFilter = true }) { Text("Fächer auswählen") }
-                                    val dates = schoolWeek(date)
-                                    val label = "${dates.first().format(DateTimeFormatter.ofPattern("dd.MM."))} – ${dates.last().format(DateTimeFormatter.ofPattern("dd.MM.yyyy"))}"
+                                    val label = planDateLabel(date, displayedWeek)
                                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                         OutlinedButton(onClick = { date = date.minusWeeks(1) }, contentPadding = PaddingValues(horizontal = 16.dp)) { Text("‹") }
                                         Text(label, modifier = Modifier.weight(1f).padding(top = 12.dp), textAlign = TextAlign.Center)

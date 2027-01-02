@@ -21,7 +21,8 @@ data class TimetableDay(
     val teachers: Map<String, TeacherPlan> = emptyMap(),
     val rooms: Map<String, RoomPlan> = emptyMap(),
     val additionalInfo: String? = null,
-    val schoolNumber: String? = null
+    val schoolNumber: String? = null,
+    val weekCode: String? = null       // exact <Kopf><woche> value from the dated plan
 ) {
     val isFreeDay: Boolean get() = freeDays.contains(date)
 }

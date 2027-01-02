@@ -76,7 +76,8 @@ class PlanClient(private val cache: PlanCache? = null) {
         parser.setInput(StringReader(xml))
         val classes = linkedMapOf<String, ClassPlan>()
         var name = ""; var lessons = mutableListOf<Lesson>(); var courses = mutableListOf<Course>(); var inClass = false; var inLesson = false
-        var fields = mutableMapOf<String, String>(); var timestamp: String? = null
+        var fields = mutableMapOf<String, String>(); var timestamp: String? = null; var weekCode: String? = null
+        var inHeader = false
         var event = parser.eventType
         var rootSeen = false
         while (event != XmlPullParser.END_DOCUMENT) {
@@ -85,6 +86,8 @@ class PlanClient(private val cache: PlanCache? = null) {
                 rootSeen = true
             }
             if (event == XmlPullParser.START_TAG) when (parser.name) {
+                "Kopf" -> if (parser.depth == 2) inHeader = true
+                "woche" -> if (inHeader && parser.depth == 3) weekCode = parser.nextText().trim().takeIf { it.isNotEmpty() && it.length <= 40 }
                 "Kl" -> { inClass = true; name = ""; lessons = mutableListOf(); courses = mutableListOf() }
                 "Std" -> if (inClass) { inLesson = true; fields = mutableMapOf() }
                 "Kurz" -> if (inClass && !inLesson) name = parser.nextText()
@@ -104,6 +107,7 @@ class PlanClient(private val cache: PlanCache? = null) {
                 }
             }
             if (event == XmlPullParser.END_TAG) when (parser.name) {
+                "Kopf" -> if (parser.depth == 2) inHeader = false
                 "Std" -> if (inLesson) {
                     fun flag(vararg keys: String) = keys.any { fields[it]?.let { v -> v.isNotBlank() && v != "0" && v != "false" } == true }
                     fun time(key: String) = fields[key]?.let { runCatching { LocalTime.parse(it) }.getOrNull() }
@@ -115,6 +119,6 @@ class PlanClient(private val cache: PlanCache? = null) {
             event = parser.next()
         }
         require(rootSeen) { "Antwort ist kein VpMobil-Plan" }
-        return TimetableDay(date = date, timestamp = timestamp, planType = type, classes = classes)
+        return TimetableDay(date = date, timestamp = timestamp, planType = type, classes = classes, weekCode = weekCode)
     }
 }

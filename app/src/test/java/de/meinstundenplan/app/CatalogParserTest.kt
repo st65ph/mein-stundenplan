@@ -34,4 +34,14 @@ class CatalogParserTest {
         assertTrue(lesson.teacherChanged)
         assertTrue(lesson.roomChanged)
     }
+    @Test fun parsesWeekOnlyFromTheDatedPlanHeader() {
+        val client = PlanClient()
+        val date = LocalDate.of(2027, 1, 1)
+        fun parse(xml: String) = client.parseXml(KXmlParser(), xml, date, PlanType.KLASSEN)
+        assertEquals("3", parse("<VpMobil><Kopf><woche> 3 </woche></Kopf></VpMobil>").weekCode)
+        assertEquals("C", parse("<VpMobil><Kopf><woche>C</woche></Kopf></VpMobil>").weekCode)
+        assertNull(parse("<VpMobil><woche>A</woche></VpMobil>").weekCode)
+        assertNull(parse("<VpMobil><Kopf><woche> </woche></Kopf></VpMobil>").weekCode)
+        assertNull(parse("<VpMobil><Kopf/></VpMobil>").weekCode)
+    }
 }
