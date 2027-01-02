@@ -53,6 +53,8 @@ import de.meinstundenplan.app.ui.plan.filterSubjects
 import de.meinstundenplan.app.ui.plan.subjectFilterPreferenceKey
 import de.meinstundenplan.app.ui.plan.schoolWeek
 import de.meinstundenplan.app.ui.plan.SchoolOptions
+import de.meinstundenplan.app.ui.plan.SubjectColorSettings
+import de.meinstundenplan.app.ui.plan.subjectColor
 import de.meinstundenplan.app.data.derived.derivePlan
 import de.meinstundenplan.app.data.holidays.HolidayClient
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
@@ -125,6 +127,7 @@ class MainActivity : ComponentActivity() {
                 var weekDays by remember { mutableStateOf<List<WeekDayResult>>(emptyList()) }
                 var loading by remember { mutableStateOf(false) }
                 var subjectFilterVersion by remember { mutableIntStateOf(0) }
+                var subjectColorVersion by remember { mutableIntStateOf(0) }
                 val active = schools.firstOrNull { it.isActive } ?: schools.firstOrNull()
                 val selectionStore = remember { PlanSelectionStore(SharedSelectionStorage(planPreferences)) }
                 var selectedPlan by remember(active?.id) {
@@ -269,7 +272,7 @@ class MainActivity : ComponentActivity() {
                                 onNext = { date = date.plusWeeks(1) },
                                 onSettings = { page = 1 })
                         } else Row(Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; 4 -> "Favoriten"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
+                            Text(when (page) { 1 -> "Einstellungen"; 2 -> "Update & Download"; 3 -> "App-Design"; 4 -> "Favoriten"; 5 -> "Fachfarben"; else -> "Mein Stundenplan" }, modifier = Modifier.weight(1f).padding(top = 12.dp), style = MaterialTheme.typography.titleLarge)
                             if (page != 0) IconButton(onClick = { page = if (page > 1) 1 else 0 }) {
                                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Zurück")
                             } else IconButton(onClick = { page = 1 }) {
@@ -359,14 +362,13 @@ class MainActivity : ComponentActivity() {
                                 }
                                 if (type == PlanType.KLASSEN && catalogNotice.isNotBlank()) Text(catalogNotice, style = MaterialTheme.typography.labelSmall)
                                 if (!derivedEnabled && type != PlanType.KLASSEN) Text("Kein Zugriff? In den Schuleinstellungen lässt sich die Ableitung aus Klassenplänen aktivieren.", style = MaterialTheme.typography.labelSmall)
-                                if (derivedEnabled && type != PlanType.KLASSEN) Text("Aus Klassenplänen abgeleitet · möglicherweise unvollständig", style = MaterialTheme.typography.labelSmall)
                                 if (holidayError.isNotBlank()) Text(holidayError, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error)
                                 if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                                 if (hiddenSubjects.isNotEmpty()) Text("${hiddenSubjects.size} Fächer ausgeblendet", style = MaterialTheme.typography.labelSmall)
                                 if (weekDays.isNotEmpty()) {
                                     if (!compact) Text("Zum Anzeigen aller Tage seitlich wischen", style = MaterialTheme.typography.labelSmall)
-                                    if (compact) CompactWeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
-                                    else WeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
+                                    if (compact) CompactWeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, colorForLesson = { lesson -> subjectColorVersion.let { subjectColor(planPreferences, active?.id ?: 0L, lesson) } }, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
+                                    else WeekGrid(visibleDays, selection, Modifier.weight(1f), holidays, colorForLesson = { lesson -> subjectColorVersion.let { subjectColor(planPreferences, active?.id ?: 0L, lesson) } }, onPreviousWeek = { date = date.minusWeeks(1) }, onNextWeek = { date = date.plusWeeks(1) })
                                 }
 
                             }
@@ -393,7 +395,7 @@ class MainActivity : ComponentActivity() {
                                                 TextButton(onClick = { scope.launch { removeSchoolWithSyncLock(this@MainActivity, school.id) {
                                                     dao.delete(school); secret.edit().remove(school.id.toString()).apply(); selectionStore.remove(school.id); planCache.removeSchool(school.id); planPreferences.edit().apply {
                                                         remove("holiday_state_${school.id}"); remove("derived_${school.id}")
-                                                        planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") }.forEach { remove(it) }
+                                                        planPreferences.all.keys.filter { it.startsWith("subjects_${school.id}_") || it.startsWith("subject_color_${school.id}_") }.forEach { remove(it) }
                                                     }.apply()
                                                 } } }) { Text("Löschen") }
                                             }
@@ -449,11 +451,13 @@ class MainActivity : ComponentActivity() {
                                             if (testNotice.isNotEmpty()) Text(testNotice, style = MaterialTheme.typography.bodySmall)
                                         }
                                     }
+                                    item { TextButton(onClick = { page = 5 }) { Text("Fachfarben") } }
                                     item { TextButton(onClick = { favoriteNotice = ""; page = 4 }) { Text("Favoriten") } }
                                     item { TextButton(onClick = { page = 3 }) { Text("App-Design") } }
                                     item { TextButton(onClick = { page = 2 }) { Text("Update & Download") } }
                                 }
                             }
+                            5 -> if (active != null) SubjectColorSettings(availableSubjects(weekDays, selection, classCatalog), planPreferences, active.id) { subjectColorVersion++ }
                             4 -> {
                                 if (active == null) Text("Füge zuerst eine Schule hinzu, um Favoriten anzulegen.")
                                 else {
