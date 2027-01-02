@@ -10,6 +10,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,7 +47,7 @@ private fun LessonDetails(lesson: Lesson, onClose: () -> Unit) {
 }
 
 @Composable
-fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
+fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), colorForLesson: (Lesson) -> Color? = { null }, onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
     var details by remember { mutableStateOf<Lesson?>(null) }
     var errorDetails by remember { mutableStateOf<String?>(null) }
     val periods = periodsFor(days, selected)
@@ -88,7 +89,7 @@ fun CompactWeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modif
                                 val lessons = day.plan?.classes?.get(selected)?.lessons.orEmpty().filter { it.period == period }
                                 Column(Modifier.width(dayWidth).fillMaxHeight().heightIn(min = 48.dp).padding(1.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     lessons.forEach { lesson ->
-                                        Card(modifier = Modifier.fillMaxWidth().clickable { details = lesson }, colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant)) {
+                                        Card(modifier = Modifier.fillMaxWidth().clickable { details = lesson }, colors = CardDefaults.cardColors(containerColor = colorForLesson(lesson) ?: if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant, contentColor = colorForLesson(lesson)?.let(::contrastingText) ?: if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant)) {
                                             Column(Modifier.padding(horizontal = 3.dp, vertical = 2.dp)) {
                                                 Text(lesson.displaySubject, fontWeight = FontWeight.Bold, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                                 lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text(it, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }

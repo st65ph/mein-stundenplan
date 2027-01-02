@@ -9,9 +9,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import de.meinstundenplan.app.data.model.TimetableDay
+import de.meinstundenplan.app.data.model.Lesson
 import java.time.DayOfWeek
 import java.time.LocalDate
 import de.meinstundenplan.app.data.holidays.SchoolHoliday
@@ -36,7 +38,7 @@ internal fun periodsFor(days: List<WeekDayResult>, selected: String): List<Int> 
         .map { it.period }.distinct().sorted()
 
 @Composable
-fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
+fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = Modifier, holidays: List<SchoolHoliday> = emptyList(), colorForLesson: (Lesson) -> Color? = { null }, onPreviousWeek: () -> Unit = {}, onNextWeek: () -> Unit = {}) {
     var errorDetails by remember { mutableStateOf<String?>(null) }
     val columnWidth = 138.dp
     val timeWidth = 55.dp
@@ -76,7 +78,7 @@ fun WeekGrid(days: List<WeekDayResult>, selected: String, modifier: Modifier = M
                             val lessons = day.plan?.classes?.get(selected)?.lessons.orEmpty().filter { it.period == period }
                             Column(Modifier.width(columnWidth).fillMaxHeight().heightIn(min = 90.dp).padding(2.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 lessons.forEach { lesson ->
-                                    Card(colors = CardDefaults.cardColors(containerColor = if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth()) {
+                                    Card(colors = CardDefaults.cardColors(containerColor = colorForLesson(lesson) ?: if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceVariant, contentColor = colorForLesson(lesson)?.let(::contrastingText) ?: if (lesson.isChanged || lesson.isCancelled) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurfaceVariant), modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(7.dp)) {
                                             Text(lesson.displaySubject, fontWeight = FontWeight.Bold)
                                             lesson.teacher?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall) }

@@ -59,7 +59,7 @@ fun FirstSchool(onSave: suspend (String, String, String, String, Int, String, Bo
             }
             Text("Ferien: schulferien-api.de erhält Bundesland und Jahr, nicht deine Zugangsdaten.", style = MaterialTheme.typography.bodySmall)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column(Modifier.weight(1f)) { Text("Lehrer und Räume aus Klassenplänen"); Text("Nur soweit Klassenpläne Daten enthalten.", style = MaterialTheme.typography.bodySmall) }
+                Column(Modifier.weight(1f)) { Text("Lehrer und Räume aus Klassenplänen") }
                 Switch(checked = derived, onCheckedChange = { derived = it })
             }
             if (error) Text("Die Schule konnte nicht gespeichert werden. Bitte erneut versuchen.", color = MaterialTheme.colorScheme.error)

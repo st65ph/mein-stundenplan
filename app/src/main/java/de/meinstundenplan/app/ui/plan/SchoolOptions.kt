@@ -22,7 +22,6 @@ fun SchoolOptions(state: String, derived: Boolean, onState: (String) -> Unit, on
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Column(Modifier.weight(1f)) {
                 Text("Lehrer und Räume aus Klassenplänen")
-                Text("Nur verfügbare Einträge; kein vollständiger Belegungsplan.", style = MaterialTheme.typography.bodySmall)
             }
             Switch(checked = derived, onCheckedChange = onDerived)
         }
