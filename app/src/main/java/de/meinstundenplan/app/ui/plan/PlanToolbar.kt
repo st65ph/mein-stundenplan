@@ -27,19 +27,44 @@ private val germanMonths = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni"
 private fun formattedDay(date: LocalDate, withYear: Boolean): String =
     "${date.dayOfMonth}. ${germanMonths[date.monthValue - 1]}" + if (withYear) " ${date.year}" else ""
 
-internal fun planDateLabel(date: LocalDate): String {
+internal data class WeekIndicator(val label: String, val cached: Boolean)
+
+// VpMobil commonly uses 1=A, 2=B, 3=C. Never calculate a missing week from the calendar.
+internal fun weekCodeLabel(raw: String?): String? {
+    val value = raw?.trim()?.uppercase(java.util.Locale.ROOT) ?: return null
+    val letter = when {
+        value.matches(Regex("[A-Z]")) -> value
+        value.matches(Regex("[1-9]|1[0-9]|2[0-6]")) -> ('A' + (value.toInt() - 1)).toString()
+        value.matches(Regex("[A-Z]\\s*[-–]\\s*WOCHE")) -> value.substring(0, 1)
+        value.matches(Regex("WOCHE\\s*[-–:]?\\s*[A-Z]")) -> value.takeLast(1)
+        else -> return null
+    }
+    return "$letter-Woche"
+}
+
+internal fun weekIndicator(days: List<WeekDayResult>, date: LocalDate): WeekIndicator? {
+    val dates = schoolWeek(date).toSet()
+    val matching = days.filter { it.date in dates && it.plan?.date == it.date }
+    val fresh = matching.filter { it.cachedAt == null }.mapNotNull { weekCodeLabel(it.plan?.weekCode) }.toSet()
+    if (fresh.isNotEmpty()) return fresh.singleOrNull()?.let { WeekIndicator(it, false) }
+    val cached = matching.filter { it.cachedAt != null }.mapNotNull { weekCodeLabel(it.plan?.weekCode) }.toSet()
+    return cached.singleOrNull()?.let { WeekIndicator(it, true) }
+}
+
+internal fun planDateLabel(date: LocalDate, week: WeekIndicator? = null): String {
     val days = schoolWeek(date)
-    return "${formattedDay(days.first(), days.first().year != days.last().year)} – ${formattedDay(days.last(), true)}"
+    val dates = "${formattedDay(days.first(), days.first().year != days.last().year)} – ${formattedDay(days.last(), true)}"
+    return if (week == null) dates else "$dates\n${week.label}" + if (week.cached) " (gespeichert)" else ""
 }
 
 @Composable
-fun PlanDateHeader(date: LocalDate, onToday: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onSettings: () -> Unit) {
+internal fun PlanDateHeader(date: LocalDate, week: WeekIndicator?, onToday: () -> Unit, onPrevious: () -> Unit, onNext: () -> Unit, onSettings: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface) {
         Row(Modifier.fillMaxWidth().statusBarsPadding(), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onToday) { Icon(Icons.Default.Today, contentDescription = "Heute") }
             IconButton(onClick = onPrevious) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Vorherige Woche") }
-            Text(planDateLabel(date), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
-                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(planDateLabel(date, week), modifier = Modifier.weight(1f), textAlign = TextAlign.Center,
+                style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, maxLines = 3)
             IconButton(onClick = onNext) { Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = "Nächste Woche") }
             IconButton(onClick = onSettings) { Icon(Icons.Default.Settings, contentDescription = "Einstellungen") }
         }

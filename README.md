@@ -32,6 +32,10 @@ Unter **Einstellungen → Setup exportieren** lässt sich eine passwortgeschütz
 
 Auf einem anderen Gerät kann die Datei während der **Ersteinrichtung → Setup importieren** mit demselben Passwort eingelesen werden. Der Import ist nur möglich, wenn noch keine Schule eingerichtet ist; bestehende Schulen werden nicht überschrieben. Offline-Pläne, Android-Berechtigungen und Vergleichsstände für Benachrichtigungen sind nicht Teil der Sicherung und werden auf dem neuen Gerät neu eingerichtet beziehungsweise aufgebaut.
 
+### Wochenart
+
+Wenn ein datierter Plan im `Kopf/woche`-Feld eine Wochenart enthält, zeigt die App sie bei der Datumsspanne an. Buchstaben wie A, B und C werden direkt angezeigt; bei Zahlen wird die verbreitete Zuordnung 1=A, 2=B, 3=C usw. verwendet. Die Zuordnung muss zur Schule passen. Fehlen Angaben oder widersprechen sich aktuelle Tagespläne, wird keine Wochenart geraten. Offline verfügbare Angaben sind als gespeichert gekennzeichnet und können veraltet sein.
+
 ### Offline-Nutzung
 
 Erfolgreich geladene Tagespläne werden verschlüsselt auf dem Gerät gespeichert (bis zu 60 Tage/Planarten pro Schule). Beim Öffnen zeigt die App vorhandene gespeicherte Pläne zunächst an und versucht anschließend, sie zu aktualisieren. Wenn das nicht gelingt, bleiben sie mit „Cache“ bzw. „Gespeichert“ gekennzeichnet; durch Antippen des Tages sieht man den Speicherzeitpunkt und gegebenenfalls den Abruffehler. Die Daten können veraltet sein und sind kein Ersatz für einen aktuellen Plan. Pläne, die noch nie geladen wurden, sind offline nicht verfügbar. Beim Löschen einer Schule werden ihre gespeicherten Pläne entfernt. Zugangsdaten werden nicht im Plan-Cache gespeichert.
