@@ -66,5 +66,8 @@ jobs:
           keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 -validity 1 -storepass testpass -keypass testpass -dname 'CN=CI Test' -noprompt
           export ANDROID_KEYSTORE_BASE64="$(base64 -w 0 "$RUNNER_TEMP/test.p12")"
           export ANDROID_KEYSTORE_PASSWORD=testpass ANDROID_KEY_ALIAS=test
-          bash .github/scripts/build-signed-apk.sh
+          if ! bash .github/scripts/build-signed-apk.sh > "$RUNNER_TEMP/test-build.log" 2>&1; then
+            tail -40 "$RUNNER_TEMP/test-build.log" | while IFS= read -r line; do echo "::error::$line"; done
+            exit 1
+          fi
           ./gradlew testDebugUnitTest --no-daemon
