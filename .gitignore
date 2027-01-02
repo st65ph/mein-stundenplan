@@ -5,3 +5,7 @@ local.properties
 *.iml
 *.jks
 *.keystore
+
+# Private Android signing material
+*.p12
+*.pfx

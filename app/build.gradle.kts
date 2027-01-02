@@ -22,6 +22,23 @@ android {
         }
     }
 
+    val keyStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
+    val keyStorePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD")
+    val keyAliasName = System.getenv("ANDROID_KEY_ALIAS")
+    val signingValues = listOf(keyStorePath, keyStorePassword, keyAliasName)
+    require(signingValues.all { it.isNullOrBlank() } || signingValues.none { it.isNullOrBlank() }) {
+        "Release signing configuration is incomplete."
+    }
+    if (signingValues.none { it.isNullOrBlank() }) {
+        signingConfigs.create("releaseKey") {
+            storeFile = file(keyStorePath!!)
+            storePassword = keyStorePassword
+            keyAlias = keyAliasName
+            keyPassword = keyStorePassword
+            storeType = "PKCS12"
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
@@ -29,8 +46,8 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
-            // Android requires a signature; these temporary builds use the debug key.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without credentials this produces an unsigned APK, never a debug-signed release.
+            signingConfig = signingConfigs.findByName("releaseKey")
         }
         debug {
             applicationIdSuffix = ".debug"

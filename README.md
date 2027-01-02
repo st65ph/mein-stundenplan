@@ -51,6 +51,12 @@ Der Workflow **Beta APK** erstellt bei jedem Push auf `main` ein eigenes GitHub-
 
 Die Beta-Version verwendet `JJJJ.MM.TT-Beta.N`, wobei `N` auch fehlgeschlagene Beta-Läufe des Tages zählt. Offizielle Versionen verwenden `JJJJ.MM.TT`; pro UTC-Tag ist eine offizielle Version möglich. Das Datum richtet sich jeweils nach dem Start des Workflows in UTC. Der interne Android-Versionscode verwendet Sekunden seit 2020.
 
+### APK-Signierung
+
+Beta- und offizielle Releases werden mit demselben dauerhaften PKCS#12-Schlüssel signiert. Die Repository-Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD` und `ANDROID_KEY_ALIAS` müssen gesetzt sein; bei fehlenden oder ungültigen Werten schlägt der Release-Build fehl. Das Skript prüft die APK-Signatur und den Zertifikats-Fingerabdruck vor der Veröffentlichung. Der Schlüssel wird nur temporär auf dem Runner abgelegt. Ein lokaler `assembleRelease` ohne Signierangaben erzeugt eine **unsignierte** APK, die nicht veröffentlicht werden darf. Pull-Request-Tests verwenden einen eigens erzeugten Testschlüssel, nicht den Release-Schlüssel.
+
+Die Originaldatei und das Passwort getrennt und sicher sichern; ihr Verlust verhindert Updates mit derselben Signatur. Der Wechsel von den bisherigen Debug-signierten APKs auf die dauerhafte Signatur erfordert in der Regel eine einmalige Deinstallation mit Verlust der lokalen App-Daten. Spätere Updates benötigen denselben Schlüssel und einen höheren Versionscode.
+
 ## Verbindungssicherheit
 
 Die App prüft HTTPS-Zertifikate und Hostnamen. Für die konfigurierten Stundenplan24-Hosts vertraut sie zusätzlich zum System-Truststore dem öffentlichen Sectigo Public Server Authentication Root R46, um ältere Android-Geräte zu unterstützen. Sein SHA-256-Fingerabdruck lautet `7BB647A62AEEAC88BF257AA522D01FFEA395E0AB45C73F93F65654EC38F25A06`; siehe [Sectigo](https://www.sectigo.com/knowledge-base/detail/Sectigo-Public-Intermediates-and-Roots). Änderungen der Zertifikatskette müssen gepflegt werden. Der TLS-Check in Pull Requests prüft öffentliche Server ohne Schulnummer oder Passwort; er ersetzt keinen Test auf dem Android-Gerät.

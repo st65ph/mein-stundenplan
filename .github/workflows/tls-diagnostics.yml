@@ -8,6 +8,9 @@ on:
       - 'app/src/main/java/**'
       - 'app/src/test/**'
       - 'app/build.gradle.kts'
+      - '.github/scripts/build-signed-apk.sh'
+      - '.github/workflows/beta.yml'
+      - '.github/workflows/release.yml'
 permissions:
   contents: read
 jobs:
@@ -54,5 +57,14 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v5
-      - name: Android-Release-Build und Unit-Tests prüfen
-        run: ./gradlew assembleRelease testDebugUnitTest --no-daemon
+      - name: Signierten Build mit temporärem Testschlüssel und Unit-Tests prüfen
+        run: |
+          if env -u ANDROID_KEYSTORE_BASE64 -u ANDROID_KEYSTORE_PASSWORD -u ANDROID_KEY_ALIAS bash .github/scripts/build-signed-apk.sh; then
+            echo 'Signing unexpectedly succeeded without secrets' >&2
+            exit 1
+          fi
+          keytool -genkeypair -keystore "$RUNNER_TEMP/test.p12" -storetype PKCS12 -alias test -keyalg RSA -keysize 2048 -validity 1 -storepass testpass -keypass testpass -dname 'CN=CI Test' -noprompt
+          export ANDROID_KEYSTORE_BASE64="$(base64 -w 0 "$RUNNER_TEMP/test.p12")"
+          export ANDROID_KEYSTORE_PASSWORD=testpass ANDROID_KEY_ALIAS=test
+          bash .github/scripts/build-signed-apk.sh
+          ./gradlew testDebugUnitTest --no-daemon
